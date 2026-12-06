@@ -456,7 +456,14 @@ if (!hasExistingSession(global.authFile, SINGLE_FILE) && (opcion === '2' || meth
     setTimeout(async () => {
       try {
         const pairingCode = 'FANG' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-        let code = await global.conn.requestPairingCode(numeroTelefono, pairingCode);
+        let code;
+        try {
+          // Some Baileys builds accept a custom pairing code.
+          code = await global.conn.requestPairingCode(numeroTelefono, pairingCode);
+        } catch {
+          // Upstream Baileys generates its own code.
+          code = await global.conn.requestPairingCode(numeroTelefono);
+        }
         code = code?.match(/.{1,4}/g)?.join('-') || code;
         console.log(chalk.yellow('[ INFO ] Enter this pairing code in WhatsApp:'));
         console.log(chalk.bgGreen.black(` ${code} `));
