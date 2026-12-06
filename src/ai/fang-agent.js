@@ -41,6 +41,8 @@ async function ensureTools() {
   const { registerWebTools, registerPiWebAccess } = await import('./tools.js');
   registerWebTools();
   await registerPiWebAccess();
+  const { registerCommunityExtensions } = await import('./community-extensions.js');
+  await registerCommunityExtensions();
 }
 
 function initAI() {
