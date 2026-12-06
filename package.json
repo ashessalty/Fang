@@ -12,6 +12,7 @@
     "start": "node --max-http-header-size=131072 --trace-deprecation index.js",
     "qr": "node index.js qr",
     "code": "node index.js code",
+    "tui": "node tui.js",
     "eslint": "eslint .",
     "eslintfix": "eslint --fix .",
     "test": "node test.js"
