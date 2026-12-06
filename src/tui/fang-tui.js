@@ -7,7 +7,7 @@
 //
 // Slash commands: /help /status /plugins /clear /ai <text> /quit
 // Plain text goes to Fang's AI agent.
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import { promisify } from 'util';
 import {
   Editor,
@@ -24,6 +24,7 @@ import {
   Container,
 } from '@earendil-works/pi-tui';
 import { askFang } from '../ai/fang-agent.js';
+import { listAuthStatus, loginWithApiKey, loginWithOAuth, logoutProvider } from '../ai/login.js';
 import { accent, dim, editorTheme, err, markdownTheme, ok, warn } from './theme.js';
 
 const SESSION = 'tui';
@@ -35,6 +36,20 @@ async function runShell(command) {
     return [stdout, stderr].filter(Boolean).join('\n').trim() || '(no output)';
   } catch (error) {
     return `${error.stdout || ''}${error.stderr || ''}${error.message}`.trim();
+  }
+}
+
+function openUrl(url) {
+  try {
+    const [command, args] =
+      process.platform === 'win32'
+        ? ['cmd', ['/c', 'start', '', url]]
+        : process.platform === 'darwin'
+          ? ['open', [url]]
+          : ['xdg-open', [url]];
+    spawn(command, args, { detached: true, stdio: 'ignore' }).unref();
+  } catch {
+    // The URL is also printed in the transcript.
   }
 }
 
@@ -57,6 +72,7 @@ function statusLine() {
 }
 
 export async function startTui() {
+  global.tuiActive = true;
   const terminal = new ProcessTerminal();
   const tui = new TuiAltScreen(terminal);
 
@@ -85,6 +101,49 @@ export async function startTui() {
     tui.requestRender();
   };
 
+  // /login prompts: while one is pending, the next submitted line answers it.
+  let pendingPrompt = null;
+
+  const askFromEditor = (message) =>
+    new Promise((resolve) => {
+      addLine(new Text(warn(message), 0, 0));
+      pendingPrompt = resolve;
+    });
+
+  const interaction = {
+    prompt: async (p) => {
+      const message = p.message || 'Login input:';
+      const choices = p.options || p.choices || p.items;
+      if (p.type === 'select' && Array.isArray(choices)) {
+        addLine(new Text(message, 0, 0));
+        choices.forEach((choice, i) =>
+          addLine(new Text(dim(`  ${i + 1}. ${choice.label || choice.value || choice}`), 0, 0)),
+        );
+        const answer = await askFromEditor('Choose a number:');
+        const index = Math.max(0, parseInt(answer, 10) - 1);
+        const chosen = choices[index] || choices[0];
+        return chosen?.value ?? chosen;
+      }
+      return askFromEditor(message);
+    },
+    notify: (event) => {
+      if (event.type === 'info') {
+        addLine(new Text(dim(event.message), 0, 0));
+        for (const link of event.links ?? []) {
+          addLine(new Text(dim(`${link.label ?? 'More information'}: ${link.url}`), 0, 0));
+        }
+      } else if (event.type === 'auth_url') {
+        addLine(new Text(accent(`Open: ${event.url}`), 0, 0));
+        openUrl(event.url);
+      } else if (event.type === 'device_code') {
+        addLine(new Text(accent(`Code: ${event.userCode} at ${event.verificationUri}`), 0, 0));
+        openUrl(event.verificationUri);
+      } else if (event.type === 'progress') {
+        addLine(new Text(dim(event.message), 0, 0));
+      }
+    },
+  };
+
   addLine(new Text(accent('Fang') + dim(' - WhatsApp AI agent terminal'), 0, 0));
   addLine(
     new Text(
@@ -104,6 +163,8 @@ export async function startTui() {
         '- `/plugins` - loaded plugins',
         '- `/clear` - clear the transcript',
         '- `/shell <command>` or `!<command>` - run a shell command',
+        '- `/login [provider]` - connect an AI account (Claude, ChatGPT, Copilot, OpenRouter...)',
+        '- `/logout <provider>` - remove stored credentials',
         '- `/ai <text>` - ask Fang explicitly',
         '- `/quit` - leave the terminal',
         '',
@@ -113,6 +174,14 @@ export async function startTui() {
 
   const handle = async (raw) => {
     const text = raw.trim();
+
+    if (pendingPrompt && text) {
+      const resolve = pendingPrompt;
+      pendingPrompt = null;
+      resolve(text);
+      return;
+    }
+
     if (!text) return;
 
     addLine(new Text(dim('> ') + text, 0, 0));
@@ -167,6 +236,57 @@ export async function startTui() {
           }
           const output = await runShell(command);
           addLine(new Text(dim(output), 0, 0));
+          return;
+        }
+        case 'login': {
+          const target = rest[0];
+          const rows = await listAuthStatus();
+
+          if (!target) {
+            const lines = rows.map(
+              (row) =>
+                `- ${row.id}${row.oauth ? ' (OAuth)' : ''}${
+                  row.configured ? ` - connected${row.source ? ` via ${row.source}` : ''}` : ''
+                }`,
+            );
+            addMarkdown(
+              ['**Providers**', ...lines, '', 'Use `/login <provider>` to authenticate.'].join('\n'),
+            );
+            return;
+          }
+
+          const row = rows.find((r) => r.id === target);
+          if (!row) {
+            addLine(new Text(err(`Unknown provider: ${target}`), 0, 0));
+            return;
+          }
+
+          try {
+            if (row.oauth) {
+              addLine(new Text(dim(`Starting login for ${target}...`), 0, 0));
+              await loginWithOAuth(target, interaction);
+            } else {
+              const key = await askFromEditor(`Paste the API key for ${target}:`);
+              await loginWithApiKey(target, key);
+            }
+            addLine(new Text(ok(`${target} authenticated.`), 0, 0));
+          } catch (error) {
+            addLine(new Text(err(`Login failed: ${error?.message || error}`), 0, 0));
+          }
+          return;
+        }
+        case 'logout': {
+          const target = rest[0];
+          if (!target) {
+            addLine(new Text(err('Usage: /logout <provider>'), 0, 0));
+            return;
+          }
+          try {
+            await logoutProvider(target);
+            addLine(new Text(ok(`Logged out of ${target}.`), 0, 0));
+          } catch (error) {
+            addLine(new Text(err(`Logout failed: ${error?.message || error}`), 0, 0));
+          }
           return;
         }
         default:

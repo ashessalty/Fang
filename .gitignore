@@ -13,3 +13,4 @@ Baileys/
 tmp/
 temp/
 database.json
+auth.json

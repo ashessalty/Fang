@@ -7,6 +7,7 @@
 // Provider API keys are the standard pi-ai env vars (OPENAI_API_KEY, ...).
 import { Agent } from '@earendil-works/pi-agent-core';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
+import { getCredentialStore } from './credential-store.js';
 
 const DEFAULT_PROMPT = `You are Fang, an AI agent living inside WhatsApp.
 You are helpful, direct and concise. Keep replies short enough to read in a chat.
@@ -47,7 +48,7 @@ async function ensureTools() {
 
 async function initAI() {
   if (models) return;
-  models = builtinModels();
+  models = builtinModels({ credentials: getCredentialStore() });
 
   const provider = process.env.FANG_AI_PROVIDER || 'openrouter';
   let modelId = process.env.FANG_AI_MODEL || '';
@@ -75,7 +76,18 @@ async function initAI() {
       `AI model not found: ${provider}/${modelId || '(none)'}. Check FANG_AI_PROVIDER/FANG_AI_MODEL and the provider API key.`,
     );
   }
-  console.log(`[ AI ] Using ${provider}/${model.id}`);
+  aiLog(`[ AI ] Using ${provider}/${model.id}`);
+}
+
+// Console output is suppressed while the terminal interface owns the screen.
+function aiLog(message) {
+  if (!global.tuiActive) console.log(message);
+}
+
+// The shared provider/model collection (used by /login and /logout).
+export async function getModels() {
+  await initAI();
+  return models;
 }
 
 function maxHistory() {
