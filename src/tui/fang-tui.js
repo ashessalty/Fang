@@ -7,6 +7,8 @@
 //
 // Slash commands: /help /status /plugins /clear /ai <text> /quit
 // Plain text goes to Fang's AI agent.
+import { exec } from 'child_process';
+import { promisify } from 'util';
 import {
   Editor,
   Key,
@@ -25,6 +27,16 @@ import { askFang } from '../ai/fang-agent.js';
 import { accent, dim, editorTheme, err, markdownTheme, ok, warn } from './theme.js';
 
 const SESSION = 'tui';
+const run = promisify(exec);
+
+async function runShell(command) {
+  try {
+    const { stdout, stderr } = await run(command, { timeout: 60000, windowsHide: true });
+    return [stdout, stderr].filter(Boolean).join('\n').trim() || '(no output)';
+  } catch (error) {
+    return `${error.stdout || ''}${error.stderr || ''}${error.message}`.trim();
+  }
+}
 
 function statusLine() {
   const conn = global.conn;
@@ -91,6 +103,7 @@ export async function startTui() {
         '- `/status` - connection, model and session info',
         '- `/plugins` - loaded plugins',
         '- `/clear` - clear the transcript',
+        '- `/shell <command>` or `!<command>` - run a shell command',
         '- `/ai <text>` - ask Fang explicitly',
         '- `/quit` - leave the terminal',
         '',
@@ -103,6 +116,12 @@ export async function startTui() {
     if (!text) return;
 
     addLine(new Text(dim('> ') + text, 0, 0));
+
+    if (text.startsWith('!')) {
+      const output = await runShell(text.slice(1));
+      addLine(new Text(dim(output), 0, 0));
+      return;
+    }
 
     if (text.startsWith('/')) {
       const [command, ...rest] = text.slice(1).split(/\s+/);
@@ -140,6 +159,16 @@ export async function startTui() {
           tui.stop();
           process.exit(0);
           return;
+        case 'shell': {
+          const command = rest.join(' ');
+          if (!command) {
+            addLine(new Text(err('Usage: /shell <command>'), 0, 0));
+            return;
+          }
+          const output = await runShell(command);
+          addLine(new Text(dim(output), 0, 0));
+          return;
+        }
         default:
           if (command.toLowerCase() !== 'ai') {
             addLine(new Text(err(`Unknown command: /${command}`), 0, 0));
