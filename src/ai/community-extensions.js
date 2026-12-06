@@ -11,7 +11,7 @@
 //   pi-observational-memory      tiered compaction / long-term observations
 //   @getpipher/vision            vision delegation for text-only models
 import vm from 'node:vm';
-import { getRegisteredTools, registerTool } from './fang-agent.js';
+import { getRegisteredTools, registerTool } from './tool-registry.js';
 
 // Curated set (grouped by purpose):
 //   Observability:      pi-langfuse

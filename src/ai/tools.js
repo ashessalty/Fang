@@ -3,7 +3,7 @@
 // Always available: web_search through the keyless DuckDuckGo HTML endpoint.
 // When pi-web-access is installed, its provider-backed tools can be plugged
 // in on top (see registerPiWebAccess below).
-import { registerTool } from './fang-agent.js';
+import { registerTool } from './tool-registry.js';
 
 const DDG_URL = 'https://html.duckduckgo.com/html/';
 
