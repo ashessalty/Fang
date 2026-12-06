@@ -1,0 +1,584 @@
+/*
+ * SerBot / JadiBot — motor compartido para conectar sub-bots.
+ *
+ * Es el mismo flujo que el plugin `mipilot-serbot.js` (PR #456), movido
+ * aquí para que lo usen dos frentes con la misma lógica: el comando
+ * de WhatsApp (.serbot / .code) y el panel web (server.js).
+ *
+ * Código original de Aiden_NotLogic (https://github.com/ferhacks),
+ * creado para TheMystic-Bot-MD (https://github.com/BrunoSobrino/TheMystic-Bot-MD),
+ * con parches de ReyEndymion (https://github.com/ReyEndymion)
+ * y BrunoSobrino (https://github.com/BrunoSobrino).
+ *
+ * La librería NO manda mensajes de WhatsApp: emite eventos y el
+ * llamador decide qué hacer con ellos (mandar un mensaje, mostrar
+ * un QR en la web, etc.).
+ *
+ * Eventos que emite `connectSubBot` (vía `emit`):
+ *   { type: 'qr', qr }                          QR para escanear (solo si no es por código)
+ *   { type: 'code-requested' }                  se pidió el código de emparejamiento
+ *   { type: 'code', code }                      el código de emparejamiento (8 dígitos)
+ *   { type: 'version-error' }                   no se pudo obtener la versión de Baileys
+ *   { type: 'invalid-token' }                   el token base64 no es válido
+ *   { type: 'connected', viaToken }             la sesión abrió (sub-bot conectado)
+ *   { type: 'closed', kind, statusCode, retries }
+ *     kind: 'retries-exhausted' | 'bad-session' | 'logged-out' |
+ *           'replaced' | 'stopped' | 'closed' | 'lost' | 'timeout' | 'unknown'
+ *
+ * `subbotEvents` es un emisor global de cambios de estado ('status')
+ * para que el panel web actualice la lista de sub-bots en vivo.
+ */
+
+import { DisconnectReason, jidNormalizedUser, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
+import NodeCache from 'node-cache';
+import P from 'pino';
+import fs from 'fs';
+import { EventEmitter } from 'events';
+import { makeWASocket } from './simple.js';
+import { fetchLatestWaVersion } from './wa-version.js';
+import store from './store.js';
+
+if (!Array.isArray(global.conns)) global.conns = [];
+if (!Array.isArray(global.dataconst)) global.dataconst = [];
+
+export const subbotEvents = new EventEmitter();
+
+// Intentos de conexión en curso (fase QR/código, sin conn.user aún),
+// por número. Al iniciar un intento nuevo para el mismo número se
+// cancela el anterior: si no, quedan dos sockets vivos con la misma
+// sesión (.serbot y luego .code) y el QR del primero sigue siendo
+// escaneable tras conectar por código (doble sesión). Solo guarda
+// intentos pendientes: al conectar, el intento sale del mapa y el
+// sub-bot vive en global.conns, así que re-ejecutar .code estando
+// conectado sigue el comportamiento actual.
+const pendingSubBots = new Map();
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Carpeta de sesión de un sub-bot: ./jadibts/<número>
+export function sessionFolder(number) {
+  return `./jadibts/${number}`;
+}
+
+function normalizeNumber(number) {
+  // Un JID LID trae sufijo (ej. 5219833079450:5@lid): se quita el
+  // ":5" para que el número coincida con la carpeta de sesión.
+  return String(number || '').split('@')[0].split(':')[0].replace(/[^0-9]/g, '');
+}
+
+// Recuerda si un sub-bot se detuvo a propósito (.stop o Desconectar del
+// panel): se guarda en su creds.json como `fstop: true`, que es lo que
+// lee el arranque automático (subBotManager.initializeSubBots) para NO
+// volver a conectarlo al reiniciar el bot. Al reconectar se pone en
+// false, así la última decisión es la que manda.
+export function setSubBotStopped(number, stopped) {
+  const clean = normalizeNumber(number);
+  if (!clean) return false;
+  const credsPath = `${sessionFolder(clean)}/creds.json`;
+  try {
+    const creds = JSON.parse(fs.readFileSync(credsPath, 'utf-8'));
+    creds.fstop = !!stopped;
+    fs.writeFileSync(credsPath, JSON.stringify(creds));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Busca un sub-bot conectado por su JID o por su número.
+export function findSubBot(jidOrNumber) {
+  const needle = normalizeNumber(String(jidOrNumber || '').split('@')[0]);
+  if (!needle) return null;
+  return global.conns.find((c) => normalizeNumber(c?.user?.id?.split('@')[0]) === needle) || null;
+}
+
+export function listSubBots() {
+  return global.conns
+    .filter((c) => c?.user?.id && c.user.id !== global.conn?.user?.id)
+    .map((c) => ({
+      jid: c.user.id,
+      number: normalizeNumber(c.user.id),
+      name: c.user.name || normalizeNumber(c.user.id),
+      connected: !!c.user,
+      uptime: c.uptime ? Date.now() - c.uptime : null,
+    }));
+}
+
+function removeFromConns(conn) {
+  const i = global.conns.indexOf(conn);
+  if (i >= 0) global.conns.splice(i, 1);
+  subbotEvents.emit('status');
+}
+
+// Desconecta un sub-bot sin borrar su sesión (se puede volver a conectar).
+// Queda marcado como detenido para que el arranque automático no lo
+// vuelva a conectar al reiniciar el bot.
+export async function disconnectSubBot(jidOrNumber) {
+  const conn = findSubBot(jidOrNumber);
+  if (!conn) return false;
+  conn.fstop = true;
+  try {
+    conn.ws.close();
+  } catch {}
+  removeFromConns(conn);
+  setSubBotStopped(jidOrNumber, true);
+  return true;
+}
+
+// Desconecta un sub-bot y borra su sesión (hay que vincularlo de nuevo).
+export async function deleteSubBot(jidOrNumber) {
+  const number = normalizeNumber(String(jidOrNumber || '').split('@')[0]);
+  const conn = findSubBot(jidOrNumber);
+  if (conn) {
+    conn.fstop = true;
+    try {
+      conn.ws.close();
+    } catch {}
+    removeFromConns(conn);
+  }
+  if (number) {
+    try {
+      fs.rmSync(sessionFolder(number), { recursive: true, force: true });
+    } catch {}
+  }
+  return true;
+}
+
+/*
+ * Conecta un sub-bot. `number` es el número a vincular (solo dígitos),
+ * `useCode` pide código de emparejamiento en vez de QR, `token` es un
+ * token base64 de sesión (opcional, como `.serbot <token>`).
+ * Devuelve un handle `{ number, cancel }` para cancelar la conexión
+ * mientras espera el escaneo/código.
+ */
+// Cuántas veces se envía el QR antes de cancelar por no vincular a
+// tiempo (el QR expira a los 60 s el primero y a los 20 s los
+// siguientes; Baileys genera uno nuevo mientras queden refs).
+const MAX_QR_ATTEMPTS = 3;
+
+export async function connectSubBot({ number, useCode = false, token = null, emit = () => {} }) {
+  const uniqid = normalizeNumber(number);
+  // Reconectar es una decisión explícita: se borra la marca de
+  // "detenido" para que el arranque automático lo vuelva a conectar.
+  setSubBotStopped(uniqid, false);
+  let currentToken = token || null;
+  let conn = null;
+  let cancelled = false;
+  // Contadores de la fase QR (antes de vincular, conn.user no existe):
+  // qrCount = QR enviados, qrRestarts = reinicios sin haber llegado a
+  // enviar un QR (p. ej. fallo de red). Con cualquiera de los dos en 3
+  // se cancela en vez de reintentar para siempre.
+  let qrCount = 0;
+  let qrRestarts = 0;
+  let qrExpiredEmitted = false;
+  // Ya se reintentó una vez un 405 con versión fresca en esta conexión:
+  // si vuelve a dar 405, es sesión mala de verdad (ver connectionUpdate).
+  let retried405 = false;
+
+  // Aviso único de que se acabó el tiempo del QR (no se emite dos
+  // veces aunque el cierre del socket vuelva a pasar por aquí).
+  async function emitQrExpired(statusCode) {
+    if (qrExpiredEmitted) return;
+    qrExpiredEmitted = true;
+    await emit({ type: 'closed', kind: 'qr-expired', statusCode });
+  }
+
+  const handle = {
+    number: uniqid,
+    cancel() {
+      cancelled = true;
+      if (conn) {
+        conn.fstop = true;
+        try {
+          conn.ws.close();
+        } catch {}
+      }
+    },
+  };
+
+  // Saca el intento del mapa cuando termina (conectó, se canceló por
+  // error o se acabó el tiempo). Solo borra si sigue siendo el intento
+  // actual para ese número.
+  function finishPending() {
+    if (pendingSubBots.get(uniqid) === handle) pendingSubBots.delete(uniqid);
+  }
+
+  // Si ya hay un intento pendiente para este número (.serbot y luego
+  // .code, o dos .serbot seguidos), se cancela antes de crear el
+  // socket nuevo. El intento anterior queda silenciado por el flag
+  // `cancelled` que consulta connectionUpdate.
+  const previous = pendingSubBots.get(uniqid);
+  if (previous) previous.cancel();
+  pendingSubBots.set(uniqid, handle);
+
+  async function start() {
+    fs.mkdirSync(sessionFolder(uniqid), { recursive: true });
+
+    // Restaurar la sesión desde un token (.serbot <token base64>).
+    if (currentToken) {
+      try {
+        const creds = JSON.parse(Buffer.from(currentToken, 'base64').toString('utf-8'));
+        fs.writeFileSync(`${sessionFolder(uniqid)}/creds.json`, JSON.stringify(creds, null, '\t'));
+      } catch {
+        if (!cancelled) await emit({ type: 'invalid-token' });
+        finishPending();
+        return handle;
+      }
+    }
+
+    // Baileys 7: sin la versión actual de WhatsApp Web la conexión falla
+    // con 405/loggedOut (igual que en main.js). Se busca con el helper
+    // compartido (WaWeb primero, luego Baileys, 3 intentos, solo isLatest).
+    let version = await fetchLatestWaVersion();
+    if (!version) {
+      if (!cancelled) await emit({ type: 'version-error' });
+      finishPending();
+      return handle;
+    }
+
+    const { state, saveCreds } = await useMultiFileAuthState(sessionFolder(uniqid));
+    const msgRetryCounterCache = new NodeCache({ stdTTL: 0, checkperiod: 0 });
+    const userDevicesCache = new NodeCache({ stdTTL: 0, checkperiod: 0 });
+    const connectionOptions = {
+      printQRInTerminal: false,
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, P({ level: 'silent' })),
+      },
+      logger: P({ level: 'silent' }),
+      browser: useCode ? ['Ubuntu', 'Chrome', '20.0.04'] : ['TheMystic-Bot-MD', 'Safari', '2.0.0'],
+      markOnlineOnConnect: true,
+      generateHighQualityLinkPreview: true,
+      syncFullHistory: false,
+      getMessage: async (key) => {
+        try {
+          const jid = jidNormalizedUser(key.remoteJid);
+          const msg = await store.loadMessage(jid, key.id);
+          return msg?.message || '';
+        } catch {
+          return '';
+        }
+      },
+      msgRetryCounterCache,
+      msgRetryCounterMap: new Map(),
+      userDevicesCache,
+      defaultQueryTimeoutMs: undefined,
+      keepAliveIntervalMs: 55000,
+      maxIdleTimeMs: 60000,
+      version,
+    };
+
+    // El intento pudo cancelarse mientras se buscaba la versión (otro
+    // .serbot/.code para el mismo número): no se crea el socket.
+    if (cancelled) {
+      finishPending();
+      return handle;
+    }
+
+    conn = makeWASocket(connectionOptions);
+    conn.isInit = false;
+    conn.uptime = Date.now();
+    let isInit = true;
+    let handlerModule = global.handler;
+
+    const number = () => conn.user?.id?.split('@')[0];
+
+    async function creloadHandler(restartConn) {
+      try {
+        // OJO: la librería vive en src/libraries/, así que handler.js
+        // está dos niveles arriba (antes era '../handler.js' cuando
+        // este código vivía en plugins/ y apuntaba a src/handler.js,
+        // que no existe: el import fallaba y handlerModule quedaba
+        // undefined, reventando en `handlerModule.handler`).
+        const Handler = await import('../../handler.js?update=' + Date.now()).catch(console.error);
+        if (Handler && Object.keys(Handler).length) handlerModule = Handler;
+      } catch (e) {
+        console.error(e);
+      }
+      if (!handlerModule) throw new Error('No se pudo cargar handler.js para el sub-bot');
+      if (restartConn) {
+        try {
+          conn.ws.close();
+        } catch {}
+        conn.ev.removeAllListeners();
+        // Al reconectar, buscar la versión ACTUAL de WhatsApp Web (igual
+        // que el bot principal en main.js): si WhatsApp actualizó su
+        // versión web, la que se buscó al conectar ya es vieja y
+        // reconectar con ella vuelve a dar 405. Se actualiza
+        // connectionOptions.version (y la variable version) para que el
+        // socket nuevo use la actual. La sesión NO se toca: el auth
+        // multi-archivo (jadibts/) se reusa tal cual, así que reconecta
+        // sin reescanear. Si la búsqueda falla, se sigue con la versión
+        // que ya se tenía (no se lanza error: un reintento con la vieja
+        // es mejor que no reconectar).
+        try {
+          const fresh = await fetchLatestWaVersion();
+          if (fresh && Array.isArray(fresh)) {
+            const oldV = (connectionOptions.version || []).join('.');
+            const newV = fresh.join('.');
+            if (newV !== oldV) {
+              console.log(`[ ℹ️ ] Versión de WhatsApp Web actualizada: ${oldV} -> ${newV}`);
+              connectionOptions.version = fresh;
+              version = fresh;
+            }
+          } else {
+            console.log('[ ⚠️ ] No se pudo actualizar la versión de WhatsApp Web al reconectar; se sigue con la actual.');
+          }
+        } catch (e) {
+          console.log('[ ⚠️ ] No se pudo actualizar la versión de WhatsApp Web al reconectar; se sigue con la actual.', e?.message || e);
+        }
+        conn = makeWASocket(connectionOptions);
+        conn.isInit = false;
+        conn.uptime = Date.now();
+        isInit = true;
+        const n = number();
+        if (n && global.dataconst[n]) global.dataconst[n]++;
+      }
+      if (!isInit) {
+        store.bind(conn);
+        conn.ev.off('messages.upsert', conn.handler);
+        conn.ev.off('group-participants.update', conn.participantsUpdate);
+        conn.ev.off('groups.update', conn.groupsUpdate);
+        conn.ev.off('message.delete', conn.onDelete);
+        conn.ev.off('call', conn.onCall);
+        conn.ev.off('connection.update', conn.connectionUpdate);
+        conn.ev.off('creds.update', conn.credsUpdate);
+      }
+      conn.handler = handlerModule.handler.bind(conn);
+      conn.participantsUpdate = handlerModule.participantsUpdate.bind(conn);
+      conn.groupsUpdate = handlerModule.groupsUpdate.bind(conn);
+      conn.onDelete = handlerModule.deleteUpdate.bind(conn);
+      conn.onCall = handlerModule.callUpdate.bind(conn);
+      conn.connectionUpdate = connectionUpdate.bind(conn);
+      conn.credsUpdate = saveCreds.bind(conn, true);
+      conn.ev.on('messages.upsert', conn.handler);
+      conn.ev.on('group-participants.update', conn.participantsUpdate);
+      conn.ev.on('groups.update', conn.groupsUpdate);
+      conn.ev.on('message.delete', conn.onDelete);
+      conn.ev.on('call', conn.onCall);
+      conn.ev.on('connection.update', conn.connectionUpdate);
+      conn.ev.on('creds.update', conn.credsUpdate);
+      conn.subreloadHandler = creloadHandler;
+      isInit = false;
+      return true;
+    }
+
+    async function connectionUpdate(update) {
+      // Un intento cancelado (otro .serbot/.code para el mismo número
+      // lo reemplazó) no emite nada más ni se reinicia: su socket ya
+      // está cerrado y el intento nuevo es el que manda.
+      if (cancelled) return;
+      const { connection, lastDisconnect, isNewLogin, qr } = update;
+      if (isNewLogin) conn.isInit = false;
+
+      if (qr && !useCode) {
+        qrCount++;
+        if (qrCount > MAX_QR_ATTEMPTS) {
+          // Ya se enviaron los 3 QR y no se vinculó a tiempo: se
+          // cancela, no se manda un cuarto QR.
+          await emitQrExpired();
+          try {
+            conn.ws.close();
+          } catch {}
+          removeFromConns(conn);
+          finishPending();
+          return;
+        }
+        await emit({ type: 'qr', qr, attempt: qrCount });
+      }
+      if (qr && useCode) {
+        let senderNumber = uniqid;
+        // Los números de México necesitan el 1 después del 52 para el pairing.
+        if (senderNumber.startsWith('52')) senderNumber = '52' + '1' + senderNumber.slice(2);
+        // Código de emparejamiento personalizado: 'MYSTIC' + 2 dígitos aleatorios (8 caracteres).
+        const pairingCode = 'MYSTIC' + String(Math.floor(Math.random() * 100)).padStart(2, '0');
+        const code = await conn.requestPairingCode(senderNumber, pairingCode);
+        await emit({ type: 'code-requested' });
+        await sleep(5000);
+        await emit({ type: 'code', code });
+      }
+
+      if (connection === 'close') {
+        const statusCode = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode;
+        const retries = number() ? global.dataconst[number()] : undefined;
+        if (conn.user && retries == 3) {
+          await emit({ type: 'closed', kind: 'retries-exhausted', statusCode, retries });
+          finishPending();
+          return;
+        }
+        // Fase QR: el sub-bot aún no se ha vinculado (no hay conn.user)
+        // y el socket se cerró (QR expirado o conexión caída antes de
+        // vincular). No es un error de reconexión: se reintenta en
+        // silencio para que llegue el siguiente QR, sin mandar el
+        // mensaje de "se intentará reconectar... 0/3". Con 3 QR
+        // enviados (o 3 reinicios sin QR) se cancela.
+        if (!conn.user && !conn.fstop && (statusCode === DisconnectReason.timedOut || statusCode === DisconnectReason.connectionClosed || statusCode === DisconnectReason.connectionLost)) {
+          qrRestarts++;
+          if (qrCount >= MAX_QR_ATTEMPTS || qrRestarts >= MAX_QR_ATTEMPTS) {
+            await emitQrExpired(statusCode);
+            removeFromConns(conn);
+            finishPending();
+            return;
+          }
+          await creloadHandler(true).catch(console.error);
+          return;
+        }
+        if (statusCode == 405 || statusCode == 404) {
+          // Un 405 puede ser solo la versión vieja de WhatsApp Web (no
+          // una sesión mala): se reintenta UNA vez con la versión fresca,
+          // SIN borrar la sesión. creloadHandler(true) ya re-busca la
+          // versión antes de recrear el socket. Si vuelve a dar 405 con
+          // la versión fresca, entonces sí es sesión mala: se borra
+          // creds.json y se vuelve a vincular (QR/código). El flag evita
+          // el bucle de 405.
+          if (!retried405) {
+            retried405 = true;
+            await creloadHandler(true).catch(console.error);
+            return;
+          }
+          try {
+            fs.unlinkSync(`${sessionFolder(uniqid)}/creds.json`);
+          } catch {}
+          // Sin limpiar el token el reintento volvería a escribir el mismo
+          // token inválido y caería en un bucle de 405.
+          currentToken = null;
+          return start();
+        }
+        if (statusCode === DisconnectReason.badSession) {
+          await emit({ type: 'closed', kind: 'bad-session', statusCode, retries });
+          fs.rmSync(sessionFolder(uniqid), { recursive: true, force: true });
+          finishPending();
+        } else if (statusCode === DisconnectReason.loggedOut) {
+          await emit({ type: 'closed', kind: 'logged-out', statusCode, retries });
+          fs.rmSync(sessionFolder(uniqid), { recursive: true, force: true });
+          finishPending();
+        } else if (statusCode === DisconnectReason.connectionReplaced) {
+          await emit({ type: 'closed', kind: 'replaced', statusCode, retries });
+          finishPending();
+        } else if (statusCode === DisconnectReason.restartRequired) {
+          await creloadHandler(true).catch(console.error);
+        } else if (statusCode === DisconnectReason.connectionClosed) {
+          if (conn.fstop) {
+            await emit({ type: 'closed', kind: 'stopped', statusCode, retries });
+            finishPending();
+          } else {
+            await emit({ type: 'closed', kind: 'closed', statusCode, retries });
+            await creloadHandler(true).catch(console.error);
+          }
+        } else if (statusCode === DisconnectReason.connectionLost || statusCode === DisconnectReason.timedOut) {
+          await emit({ type: 'closed', kind: statusCode === DisconnectReason.timedOut ? 'timeout' : 'lost', statusCode, retries });
+          await creloadHandler(true).catch(console.error);
+        } else {
+          await emit({ type: 'closed', kind: 'unknown', statusCode, retries, connection });
+          finishPending();
+        }
+        removeFromConns(conn);
+        return;
+      }
+
+      if (global.db.data == null) loadDatabase();
+      if (connection === 'open') {
+        // La conexión se estableció: un 405 posterior es un caso nuevo
+        // y merece su propio reintento con versión fresca.
+        retried405 = false;
+        conn.isInit = true;
+        global.conns.push(conn);
+        finishPending();
+        await emit({ type: 'connected', viaToken: !!currentToken });
+        if (number()) global.dataconst[number()] = 1;
+        subbotEvents.emit('status');
+        await creloadHandler(false).catch(console.error);
+      }
+    }
+
+    // Limpia conexiones muertas cada minuto. No toca un socket que
+    // todavía está en la fase de QR (esperando a que escaneen): esa
+    // fase tiene su propio límite de 3 QR y su cancelación. Antes este
+    // intervalo cerraba el socket a los 60 s (justo cuando expira el
+    // primer QR) y por eso solo llegaban 2 QR en vez de 3.
+    setInterval(async () => {
+      if (cancelled) return;
+      if (!conn.user && qrCount >= MAX_QR_ATTEMPTS) {
+        try {
+          conn.ws.close();
+        } catch {}
+        conn.ev.removeAllListeners();
+        removeFromConns(conn);
+      }
+    }, 60000);
+
+    await creloadHandler(false);
+    return handle;
+  }
+
+  return start();
+}
+
+// Arranca los sub-bots guardados al iniciar el bot principal.
+// Reemplaza al viejo subBotManager (obfuscado): usa el mismo motor
+// limpio que .serbot y el panel. No imprime nada en consola: los
+// avisos van a global.startupNotices, que muestra el panel web.
+// Respeta la última decisión: una sesión marcada como detenida
+// (creds.json con fstop:true, por .stop o Desconectar) NO se arranca.
+export async function initializeSubBots() {
+  const notice = (text) => {
+    if (!Array.isArray(global.startupNotices)) global.startupNotices = [];
+    global.startupNotices.push({ time: Date.now(), text });
+  };
+  const mainJid = global.conn?.user?.jid || global.conn?.user?.id;
+  const modejadibot = global.db?.data?.settings?.[mainJid]?.modejadibot ?? true;
+  if (!modejadibot) {
+    notice('El modo sub-bot está desactivado en la configuración del bot principal.');
+    return { started: 0, skipped: 0 };
+  }
+  if (!fs.existsSync('./jadibts')) {
+    notice('No hay sub-bots guardados.');
+    return { started: 0, skipped: 0 };
+  }
+  let started = 0;
+  let skipped = 0;
+  for (const dir of fs.readdirSync('./jadibts', { withFileTypes: true })) {
+    if (!dir.isDirectory() || !/^[0-9]+$/.test(dir.name)) continue;
+    const credsPath = `./jadibts/${dir.name}/creds.json`;
+    if (!fs.existsSync(credsPath)) {
+      skipped++;
+      continue;
+    }
+    let creds;
+    try {
+      creds = JSON.parse(fs.readFileSync(credsPath, 'utf-8'));
+    } catch {
+      notice(`Sub-bot ${dir.name}: no se pudo leer su sesión, no se arranca.`);
+      skipped++;
+      continue;
+    }
+    if (creds.fstop === true) {
+      notice(`Sub-bot ${dir.name}: detenido, no se auto-conecta (usa Reconectar).`);
+      skipped++;
+      continue;
+    }
+    try {
+      await connectSubBot({
+        number: dir.name,
+        useCode: false,
+        emit: async (event) => {
+          if (event.type === 'connected') notice(`Sub-bot ${dir.name} conectado.`);
+          else if (event.type === 'closed') {
+            const reason = event.kind === 'bad-session' ? 'sesión inválida, se borró'
+              : event.kind === 'logged-out' ? 'sesión cerrada desde el teléfono'
+              : event.kind === 'retries-exhausted' ? 'se agotaron los reintentos'
+              : event.kind === 'stopped' ? 'detenido'
+              : 'desconectado';
+            notice(`Sub-bot ${dir.name}: ${reason}.`);
+          } else if (event.type === 'version-error') notice(`Sub-bot ${dir.name}: no se pudo obtener la versión de WhatsApp Web.`);
+          else if (event.type === 'invalid-token') notice(`Sub-bot ${dir.name}: token inválido.`);
+        },
+      });
+      started++;
+    } catch (e) {
+      notice(`Sub-bot ${dir.name}: error al arrancar (${e?.message || e}).`);
+      skipped++;
+    }
+  }
+  return { started, skipped };
+}

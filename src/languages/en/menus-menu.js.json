@@ -1,0 +1,49 @@
+{
+  "plugins": {
+    "menu": {
+      "menu_header": "╭═══〘 ✯✯✯✯✯✯✯✯✯ 〙══╮\n║ ◉— *@botname* —◉\n║≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡║\n║➤ *Hello,* @username\n║≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡║\n║➤ *Owner:* @author\n║➤ *Number:* wa.me/@owner\n║➤ *PayPal:* paypal.me/BrunoSob\n║➤ *Date:* @week, @date\n║➤ *Uptime:* @uptime\n║➤ *Bot:* @bottype\n║➤ *Users:* @rtotal\n║➤ *Registered:* @rtotalreg\n╰═══╡✯✯✯✯✯✯✯✯✯╞═══╯",
+      "user_info": "┏━━━━━━━━━━━━━━━━┓\n┃ *< USER INFO />*\n┃≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡┃\n┣ ✯ *Level:* @level\n┣ ✯ *Experience:* @exp\n┣ ✯ *Rank:* @role\n┣ ✯ *Diamonds:* @limit\n┣ ✯ *MysticCoins:* @money\n┣ ✯ *Tokens:* @joincount\n┣ ✯ *Premium:* @premium\n┗━━━━━━━━━━━━━━━━┛\n",
+      "section_header": "┏━━━━━━━━━━━━━━━━┓\n┃ @category\n┃≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡≡┃",
+      "command_item": "┣ ඬ⃟  □ @cmd @islimit",
+      "section_footer": "┗━━━━━━━━━━━━━━━━┛\n",
+      "error_message": "[ ❌ ] An error occurred while generating the menu:",
+      "bot_type_main": "Main bot",
+      "bot_type_sub": "Sub-bot",
+      "premium": {
+        "yes": "✅",
+        "no": "❌"
+      },
+      "tags": {
+        "info": "<INFORMATION>",
+        "jadibot": "<SUBBOTS>",
+        "xp": "<XP>",
+        "tools": "<TOOLS>",
+        "search": "<SEARCHES>",
+        "downloader": "<DOWNLOADS>",
+        "converter": "<CONVERTERS>",
+        "effects": "<EFFECTS>",
+        "game": "<GAMES>",
+        "group": "<GROUPS>",
+        "nsfw": "<ADULT>",
+        "owner": "<OWNERS>",
+        "sticker": "<STICKERS>",
+        "img": "<IMAGES>",
+        "ai": "<ARTIFICIAL INTELLIGENCE>",
+        "music": "<MUSIC>",
+        "internet": "<INTERNET>",
+        "download": "<DOWNLOAD>",
+        "tyc": "<TERMS AND CONDITIONS>",
+        "maker": "<CREATOR>",
+        "nulis": "<WRITE>",
+        "emoji": "<EMOJI>",
+        "database": "<DATABASE>",
+        "premium": "<PREMIUM>",
+        "random": "<RANDOM>",
+        "anime": "<ANIME>",
+        "fun": "<FUN>",
+        "general": "<GENERAL>",
+        "herramientas": "<TOOLS>"
+      }
+    }
+  }
+}

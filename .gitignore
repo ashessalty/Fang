@@ -1,0 +1,15 @@
+node_modules/
+.env
+*.log
+
+# WhatsApp session / auth state
+session/
+sessions/
+auth_info_baileys/
+Baileys/
+*.creds.json
+
+# Runtime artifacts
+tmp/
+temp/
+database.json
