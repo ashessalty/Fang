@@ -2,6 +2,28 @@
   "name": "fang",
   "version": "0.1.0",
   "description": "Fang - an AI agent for WhatsApp and beyond.",
+  "keywords": [
+    "whatsapp-bot",
+    "ai-agent",
+    "baileys",
+    "nodejs",
+    "chatbot",
+    "whatsapp",
+    "llm",
+    "terminal-ui",
+    "plugin-system"
+  ],
+  "homepage": "https://github.com/ashessalty/Fang#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ashessalty/Fang.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ashessalty/Fang/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "main": "index.js",
   "type": "module",
   "directories": {
@@ -20,7 +42,8 @@
     "test": "node test.js"
   },
   "author": {
-    "name": "ashessalty"
+    "name": "ashessalty",
+    "url": "https://github.com/ashessalty"
   },
   "license": "GPL-3.0-or-later",
   "dependencies": {
