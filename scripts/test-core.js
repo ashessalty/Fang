@@ -10,6 +10,13 @@ import {
 } from '../src/core/memory.js';
 import { addUsage, checkBudget, getUsage } from '../src/core/budget.js';
 import { composeSystemPrompt } from '../src/core/persona.js';
+import { createPairingCode, redeemPairingCode } from '../src/core/pairing.js';
+import {
+  addSchedule,
+  cancelSchedule,
+  dueSchedules,
+  parseDuration,
+} from '../src/core/scheduler.js';
 
 const assert = (condition, label) => {
   if (!condition) {
@@ -81,6 +88,27 @@ assert(checkBudget('u1', 'c1').allowed, 'budget allows under the limit');
 // persona
 const prompt = composeSystemPrompt('base prompt');
 assert(typeof prompt === 'string' && prompt.includes('base prompt'), 'persona composes');
+
+// pairing
+const { code } = createPairingCode('owner-1');
+assert(redeemPairingCode(code, 'user-x').ok, 'pairing code redeems');
+assert(!redeemPairingCode(code, 'user-y').ok, 'pairing code is single use');
+assert(getUserRole('user-x') === 'member', 'paired user becomes member');
+assert(!redeemPairingCode('NOPE1234', 'user-z').ok, 'invalid pairing code rejected');
+
+// scheduler
+assert(parseDuration('1h30m') === 90 * 60000, 'parse duration 1h30m');
+assert(parseDuration('45s') === 45000, 'parse duration 45s');
+assert(parseDuration('nope') === null, 'invalid duration rejected');
+const scheduleId = addSchedule({
+  chatId: 'chat-1',
+  createdBy: 'user-x',
+  prompt: 'stretch',
+  runAt: Date.now() - 1000,
+});
+assert(dueSchedules().some((task) => task.id === scheduleId), 'due schedule found');
+assert(cancelSchedule(scheduleId, 'chat-1'), 'schedule cancelled');
+assert(!dueSchedules().some((task) => task.id === scheduleId), 'cancelled schedule is gone');
 
 getDb().close();
 console.log(process.exitCode ? 'FAILURES' : 'ALL CORE TESTS PASSED');

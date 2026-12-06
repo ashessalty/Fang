@@ -492,3 +492,29 @@ if (existsSync(join(__dirname, 'server.js'))) {
     console.error(chalk.yellow('[ WARN ] Web panel failed to start:'), error?.message || error);
   }
 }
+
+// Scheduled tasks (.remind): run due prompts and post the answer in the chat.
+try {
+  const { startScheduler } = await import('./src/core/scheduler.js');
+  startScheduler({
+    onDue: async (task) => {
+      const { askFang } = await import('./src/ai/fang-agent.js');
+      const isGroup = task.chat_id.endsWith('@g.us');
+      const answer = await askFang(task.chat_id, task.prompt, {
+        userId: task.created_by,
+        isGroup,
+      });
+      await global.conn.sendMessage(task.chat_id, { text: `Reminder: ${answer || task.prompt}` });
+    },
+  });
+} catch (error) {
+  console.error(chalk.yellow('[ WARN ] Scheduler failed to start:'), error?.message || error);
+}
+
+// Extra channels (Telegram / Discord) when their tokens are configured.
+try {
+  const { startChannels } = await import('./src/channels/index.js');
+  await startChannels();
+} catch (error) {
+  console.error(chalk.yellow('[ WARN ] Extra channels failed to start:'), error?.message || error);
+}

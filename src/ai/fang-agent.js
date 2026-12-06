@@ -9,7 +9,7 @@ import { Agent } from '@earendil-works/pi-agent-core';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { getCredentialStore } from './credential-store.js';
 import { getRegisteredTools, registerTool } from './tool-registry.js';
-import { memoryToolsFor } from './agent-tools.js';
+import { memoryToolsFor, registerAgentTools } from './agent-tools.js';
 import { checkPermission } from '../security/permissions.js';
 import { composeSystemPrompt } from '../core/persona.js';
 import { recallForContext } from '../core/memory.js';
@@ -33,6 +33,7 @@ let toolsReady = false;
 async function ensureTools() {
   if (toolsReady) return;
   toolsReady = true;
+  registerAgentTools();
   const { registerWebTools, registerPiWebAccess } = await import('./tools.js');
   registerWebTools();
   await registerPiWebAccess();
@@ -82,6 +83,12 @@ function aiLog(message) {
 export async function getModels() {
   await initAI();
   return models;
+}
+
+// The currently selected model (used by sub-agents).
+export async function getCurrentModel() {
+  await initAI();
+  return model;
 }
 
 function maxHistory() {

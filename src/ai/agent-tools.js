@@ -68,5 +68,36 @@ export function memoryToolsFor({ chatId, userId, isGroup }) {
 
 export function registerAgentTools() {
   // Global (conversation-independent) tools go here.
-  for (const tool of []) registerTool(tool);
+  for (const tool of subagentTools()) registerTool(tool);
+}
+
+// Delegates a focused task to a child agent (read-only tools).
+function subagentTools() {
+  return [
+    {
+      name: 'delegate',
+      label: 'Delegate',
+      description:
+        'Spawn a focused sub-agent with read-only tools and return its answer. Roles: scout, researcher, reviewer, oracle.',
+      parameters: {
+        type: 'object',
+        properties: {
+          task: { type: 'string', description: 'The task for the sub-agent' },
+          role: {
+            type: 'string',
+            enum: ['scout', 'researcher', 'reviewer', 'oracle'],
+          },
+        },
+        required: ['task'],
+      },
+      execute: async (_toolCallId, { task, role = 'scout' }) => {
+        const { runSubagent } = await import('./subagent.js');
+        const answer = await runSubagent(task, role);
+        return {
+          content: [{ type: 'text', text: answer || 'The sub-agent returned nothing.' }],
+          details: { role },
+        };
+      },
+    },
+  ];
 }

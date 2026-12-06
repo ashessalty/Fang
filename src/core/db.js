@@ -62,6 +62,14 @@ CREATE TABLE IF NOT EXISTS audit (
   ts INTEGER, chat_id TEXT, user_id TEXT,
   tool TEXT, allowed INTEGER, reason TEXT
 );
+
+CREATE TABLE IF NOT EXISTS pairing_codes (
+  code TEXT PRIMARY KEY,
+  created_by TEXT NOT NULL,
+  created_at INTEGER,
+  expires_at INTEGER,
+  used_by TEXT
+);
 `;
 
 let db = null;
