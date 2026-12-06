@@ -25,6 +25,7 @@ import {
 } from '@earendil-works/pi-tui';
 import { askFang } from '../ai/fang-agent.js';
 import { listAuthStatus, loginWithApiKey, loginWithOAuth, logoutProvider } from '../ai/login.js';
+import { getPermissionMode, setApprover, setPermissionMode } from '../security/permissions.js';
 import { accent, dim, editorTheme, err, markdownTheme, ok, warn } from './theme.js';
 
 const SESSION = 'tui';
@@ -110,6 +111,13 @@ export async function startTui() {
       pendingPrompt = resolve;
     });
 
+  // Tool approvals inside the terminal.
+  setApprover(async ({ toolName, args }) => {
+    const preview = JSON.stringify(args || {}).slice(0, 160);
+    const answer = await askFromEditor(`Allow ${toolName}? ${preview} (y/n)`);
+    return /^y(es)?$/i.test(answer.trim());
+  });
+
   const interaction = {
     prompt: async (p) => {
       const message = p.message || 'Login input:';
@@ -165,6 +173,7 @@ export async function startTui() {
         '- `/shell <command>` or `!<command>` - run a shell command',
         '- `/login [provider]` - connect an AI account (Claude, ChatGPT, Copilot, OpenRouter...)',
         '- `/logout <provider>` - remove stored credentials',
+        '- `/permission [full|ask|plan]` - tool permission mode',
         '- `/ai <text>` - ask Fang explicitly',
         '- `/quit` - leave the terminal',
         '',
@@ -286,6 +295,26 @@ export async function startTui() {
             addLine(new Text(ok(`Logged out of ${target}.`), 0, 0));
           } catch (error) {
             addLine(new Text(err(`Logout failed: ${error?.message || error}`), 0, 0));
+          }
+          return;
+        }
+        case 'permission': {
+          if (!rest[0]) {
+            addMarkdown(
+              [
+                '**Permissions**',
+                `- Mode: ${getPermissionMode()}`,
+                '- `/permission full` - every tool runs',
+                '- `/permission ask` - mutating tools ask first (default)',
+                '- `/permission plan` - read-only',
+              ].join('\n'),
+            );
+            return;
+          }
+          try {
+            addLine(new Text(ok(`Permission mode: ${setPermissionMode(rest[0])}`), 0, 0));
+          } catch (error) {
+            addLine(new Text(err(error?.message || String(error)), 0, 0));
           }
           return;
         }

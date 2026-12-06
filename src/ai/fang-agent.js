@@ -8,6 +8,7 @@
 import { Agent } from '@earendil-works/pi-agent-core';
 import { builtinModels } from '@earendil-works/pi-ai/providers/all';
 import { getCredentialStore } from './credential-store.js';
+import { checkPermission } from '../security/permissions.js';
 
 const DEFAULT_PROMPT = `You are Fang, an AI agent living inside WhatsApp.
 You are helpful, direct and concise. Keep replies short enough to read in a chat.
@@ -120,6 +121,14 @@ export async function getAgentForChat(chat) {
     },
     streamFn: models.streamSimple.bind(models),
   });
+
+  // Every tool call goes through the permission policy.
+  agent.beforeToolCall = async ({ toolCall, args }) => {
+    const result = await checkPermission(toolCall.name, args, { chat });
+    if (!result.allowed) {
+      return { block: true, reason: result.reason || 'not permitted' };
+    }
+  };
 
   const history = savedMessages(chat);
   if (history.length) agent.state.messages = history;
