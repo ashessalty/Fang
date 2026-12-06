@@ -175,7 +175,7 @@ async function connectionUpdate(update) {
 
   if (isNewLogin) global.conn.isInit = true;
 
-  if (qr && (opcion === '1' || methodCodeQR)) {
+  if (qr) {
     console.log(chalk.yellow('[ INFO ] Scan the QR code:'));
     qrcode.generate(qr, { small: true });
     global.panelEmit?.('qr', qr);
