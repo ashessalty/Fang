@@ -15,6 +15,33 @@ You can use tools when they are available. Never invent tool results.`;
 let models = null;
 let model = null;
 const agents = new Map();
+const registeredTools = [];
+let toolsReady = false;
+
+// Register an AgentTool (from pi-agent-core) for every Fang agent.
+export function registerTool(tool) {
+  if (tool?.name && !registeredTools.some((t) => t.name === tool.name)) {
+    registeredTools.push(tool);
+  }
+  for (const agent of agents.values()) {
+    if (!agent.state.tools.some((t) => t.name === tool.name)) {
+      agent.state.tools = [...agent.state.tools, tool];
+    }
+  }
+}
+
+export function getRegisteredTools() {
+  return registeredTools;
+}
+
+// Loads the built-in tool set once (web search, then pi-web-access if present).
+async function ensureTools() {
+  if (toolsReady) return;
+  toolsReady = true;
+  const { registerWebTools, registerPiWebAccess } = await import('./tools.js');
+  registerWebTools();
+  await registerPiWebAccess();
+}
 
 function initAI() {
   if (models) return;
@@ -46,14 +73,16 @@ function persistMessages(chat, messages) {
   );
 }
 
-export function getAgentForChat(chat) {
+export async function getAgentForChat(chat) {
   initAI();
+  await ensureTools();
   if (agents.has(chat)) return agents.get(chat);
 
   const agent = new Agent({
     initialState: {
       systemPrompt: process.env.FANG_AI_SYSTEM_PROMPT || DEFAULT_PROMPT,
       model,
+      tools: [...registeredTools],
     },
     streamFn: models.streamSimple.bind(models),
   });
@@ -78,7 +107,7 @@ function extractText(messages) {
 }
 
 export async function askFang(chat, text) {
-  const agent = getAgentForChat(chat);
+  const agent = await getAgentForChat(chat);
   await agent.prompt(text);
   const messages = agent.state.messages;
   persistMessages(chat, messages);
