@@ -10,6 +10,8 @@
   },
   "scripts": {
     "start": "node --max-http-header-size=131072 --trace-deprecation index.js",
+    "setup": "node scripts/install.js",
+    "check": "node scripts/check.js",
     "qr": "node index.js qr",
     "code": "node index.js code",
     "tui": "node tui.js",
