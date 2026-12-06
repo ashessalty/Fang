@@ -15,8 +15,8 @@ global.APIKeys = {};
 global.autoViewStatus = process.env.FANG_AUTO_VIEW_STATUS !== 'false';
 
 // AI (pi-ai / pi-agent-core)
-global.aiProvider = process.env.FANG_AI_PROVIDER || 'openai';
-global.aiModel = process.env.FANG_AI_MODEL || 'gpt-4o-mini';
+global.aiProvider = process.env.FANG_AI_PROVIDER || 'openrouter';
+global.aiModel = process.env.FANG_AI_MODEL || 'auto';
 global.aiAutoReply = process.env.FANG_AI_AUTO_REPLY === 'true';
 
 // Owners and moderators: comma-separated phone numbers (international format).

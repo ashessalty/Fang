@@ -45,17 +45,37 @@ async function ensureTools() {
   await registerCommunityExtensions();
 }
 
-function initAI() {
+async function initAI() {
   if (models) return;
   models = builtinModels();
-  const provider = process.env.FANG_AI_PROVIDER || 'openai';
-  const modelId = process.env.FANG_AI_MODEL || 'gpt-4o-mini';
-  model = models.getModel(provider, modelId);
+
+  const provider = process.env.FANG_AI_PROVIDER || 'openrouter';
+  let modelId = process.env.FANG_AI_MODEL || '';
+
+  if (modelId) model = models.getModel(provider, modelId);
+
+  if (!model) {
+    // Dynamic providers (OpenRouter...) list models at runtime.
+    await models.refresh({ providers: [provider] }).catch(() => {});
+    if (modelId) model = models.getModel(provider, modelId);
+    if (!model) {
+      const available = models.getModels(provider);
+      const preferred = [
+        'anthropic/claude-sonnet-4.5',
+        'openai/gpt-4o-mini',
+        'google/gemini-2.5-flash',
+      ];
+      model = available.find((m) => preferred.includes(m.id)) || available[0];
+      modelId = model?.id;
+    }
+  }
+
   if (!model) {
     throw new Error(
-      `AI model not found: ${provider}/${modelId}. Check FANG_AI_PROVIDER/FANG_AI_MODEL.`,
+      `AI model not found: ${provider}/${modelId || '(none)'}. Check FANG_AI_PROVIDER/FANG_AI_MODEL and the provider API key.`,
     );
   }
+  console.log(`[ AI ] Using ${provider}/${model.id}`);
 }
 
 function maxHistory() {
@@ -76,7 +96,7 @@ function persistMessages(chat, messages) {
 }
 
 export async function getAgentForChat(chat) {
-  initAI();
+  await initAI();
   await ensureTools();
   if (agents.has(chat)) return agents.get(chat);
 
