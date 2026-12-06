@@ -315,7 +315,7 @@ export async function handler(chatUpdate) {
               : false;
       if (!isAccept) continue;
 
-      m.plugin = name;
+      m.plugin = name.split('/').pop();
 
       if (m.chat in global.db.data.chats || m.sender in global.db.data.users) {
         const chat = global.db.data.chats[m.chat];

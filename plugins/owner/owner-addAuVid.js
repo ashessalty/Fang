@@ -13,7 +13,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const nvGlobalPath = path.join(__dirname, '../plugins/nv-global.js');
+const nvGlobalPath = path.join(__dirname, '../plugins/misc/nv-global.js');
 
 const mediaDirPath = path.join(__dirname, '../src/assets/audio');
 

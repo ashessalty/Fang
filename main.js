@@ -261,20 +261,30 @@ if (!existsSync(pluginFolder)) fs.mkdirSync(pluginFolder, { recursive: true });
 const pluginFilter = (filename) => /\.js$/.test(filename);
 global.plugins = {};
 
+// Every .js file under plugins/ (subfolders included), keyed by its
+// relative path with forward slashes, e.g. "games/game-ttt.js".
+function* walkPlugins(dir, base = '') {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walkPlugins(full, rel);
+    else if (pluginFilter(entry.name)) yield { rel, full };
+  }
+}
+
 async function filesInit() {
   let failed = 0;
-  for (const filename of readdirSync(pluginFolder).filter(pluginFilter)) {
+  for (const { rel, full } of walkPlugins(pluginFolder)) {
     try {
-      const file = global.__filename(join(pluginFolder, filename));
-      const module = await import(file);
-      global.plugins[filename] = module.default || module;
+      const module = await import(pathToFileURL(full).href);
+      global.plugins[rel] = module.default || module;
     } catch (error) {
       failed += 1;
       console.error(
-        chalk.red(`[ ERROR ] Failed to load plugin ${filename}:`),
+        chalk.red(`[ ERROR ] Failed to load plugin ${rel}:`),
         error?.message || error,
       );
-      delete global.plugins[filename];
+      delete global.plugins[rel];
     }
   }
   const loaded = Object.keys(global.plugins).length;
@@ -284,9 +294,11 @@ async function filesInit() {
 }
 await filesInit();
 
-global.reload = async (_ev, filename) => {
+global.reload = async (_ev, rawFilename) => {
+  if (!rawFilename) return;
+  const filename = String(rawFilename).replace(/\\/g, '/');
   if (!pluginFilter(filename)) return;
-  const dir = global.__filename(join(pluginFolder, filename), true);
+  const dir = join(pluginFolder, filename);
 
   if (filename in global.plugins) {
     if (existsSync(dir)) {
@@ -299,6 +311,8 @@ global.reload = async (_ev, filename) => {
     console.log(chalk.cyan(`[ INFO ] New plugin: ${filename}`));
   }
 
+  if (!existsSync(dir)) return;
+
   const err = syntaxerror(readFileSync(dir), filename, {
     sourceType: 'module',
     allowAwaitOutsideFunction: true,
@@ -309,7 +323,7 @@ global.reload = async (_ev, filename) => {
   }
 
   try {
-    const module = await import(`${global.__filename(dir)}?update=${Date.now()}`);
+    const module = await import(`${pathToFileURL(dir).href}?update=${Date.now()}`);
     global.plugins[filename] = module.default || module;
   } catch (error) {
     console.error(chalk.red(`[ ERROR ] Failed to reload plugin '${filename}':\n${format(error)}`));
@@ -320,7 +334,20 @@ global.reload = async (_ev, filename) => {
   }
 };
 Object.freeze(global.reload);
-watch(pluginFolder, global.reload);
+
+// Watch every plugin directory (recursive fs.watch is not portable).
+function watchPluginDirs(dir) {
+  try {
+    watch(dir, (_event, filename) => {
+      if (!filename) return;
+      global.reload(_event, path.relative(pluginFolder, join(dir, filename)));
+    });
+  } catch {}
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) watchPluginDirs(join(dir, entry.name));
+  }
+}
+watchPluginDirs(pluginFolder);
 
 // --- Handler ------------------------------------------------------------
 let isInit = true;

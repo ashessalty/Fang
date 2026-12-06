@@ -10,24 +10,25 @@ const handler = async (m, {conn, isROwner, usedPrefix, command, text}) => {
   const _translate = JSON.parse(fs.readFileSync(`./src/languages/${idioma}.json`))
   const tradutor = _translate.plugins.owner_getplugin
   
-  const ar = Object.keys(plugins);
-  const ar1 = ar.map((v) => v.replace('.js', ''));
+  const ar = Object.keys(global.plugins);
+  const byBase = new Map(ar.map((v) => [v.split('/').pop().replace(/\.js$/, ''), v]));
+  const ar1 = [...byBase.keys()];
   if (!text) throw `${tradutor.texto1[0]} ${usedPrefix + command}* info-infobot\n\n${tradutor.texto1[1]} ${ar1.map((v) => ' ' + v).join`\n*◉*`}`;
   if (!ar1.includes(text)) return m.reply(`${tradutor.texto2[0]} "${text}", ${tradutor.texto2[1]} ${ar1.map((v) => ' ' + v).join`\n*◉*`}`);
   let o;
   try {
-    o = await exec('cat plugins/' + text + '.js');
+    o = await exec(`cat "plugins/${byBase.get(text)}"`);
   } catch (e) {
     o = e;
   } finally {
     const {stdout, stderr} = o;
     if (stdout.trim()) {
       const aa = await conn.sendMessage(m.chat, {text: stdout}, {quoted: m});
-      await conn.sendMessage(m.chat, {document: fs.readFileSync(`./plugins/${text}.js`), mimetype: 'application/javascript', fileName: `${text}.js`}, {quoted: aa});
+      await conn.sendMessage(m.chat, {document: fs.readFileSync(`./plugins/${byBase.get(text)}`), mimetype: 'application/javascript', fileName: `${text}.js`}, {quoted: aa});
     }
     if (stderr.trim()) {
       const aa2 = await conn.sendMessage(m.chat, {text: stderr}, {quoted: m});
-      await conn.sendMessage(m.chat, {document: fs.readFileSync(`./plugins/${text}.js`), mimetype: 'application/javascript', fileName: `${text}.js`}, {quoted: aa2});
+      await conn.sendMessage(m.chat, {document: fs.readFileSync(`./plugins/${byBase.get(text)}`), mimetype: 'application/javascript', fileName: `${text}.js`}, {quoted: aa2});
     }
   }
 };

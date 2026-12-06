@@ -4,41 +4,51 @@ An AI agent for WhatsApp and beyond. Built in Node.js on top of Baileys.
 
 ## Status
 
-Core is assembled: WhatsApp socket, auth (single-file or multi-file), pairing
-(QR or 8-digit code), plugin engine with hot reload, command handler, 298
-plugins, and the language packs.
+Early but complete core: WhatsApp socket, pairing (QR or 8-digit code), a plugin
+engine with 300+ commands, an AI agent on the Pi SDK, memory, personas, budgets,
+scheduling, a terminal interface and a web panel.
 
 ## Stack
 
-- Node.js (ESM)
-- Baileys (WhatsApp socket)
-- pino (logging)
-- express + socket.io (panel / pairing UI)
-- lowdb / mongoose (storage)
-- jimp, fluent-ffmpeg, wa-sticker-formatter (media)
+- Node.js (ESM) - [Baileys](https://github.com/WhiskeySockets/Baileys) for WhatsApp
+- [Pi](https://pi.dev) SDK: `@earendil-works/pi-ai`, `pi-agent-core`, `pi-tui`
+- `node:sqlite` for agent storage, lowdb for plugin data
+- express + socket.io (web panel), jimp / fluent-ffmpeg / wa-sticker-formatter (media)
+
+## Install
+
+```bash
+npm run setup      # or: powershell -File install.ps1 / bash install.sh
+cp .env.example .env
+```
+
+Works on Windows, Linux and macOS (Node 22+).
 
 ## Usage
 
 ```bash
-npm install
-cp .env.example .env   # optional, see below
-npm start              # connect
-npm run qr             # pair with QR code
-npm run code           # pair with phone number code
+npm start          # connect to WhatsApp
+npm run qr         # pair with a QR code
+npm run code       # pair with a text code
+npm run tui        # terminal interface
+npm run check      # syntax check
+npm run test:core  # core tests
 ```
 
-Configuration lives in `.env` (see `.env.example`):
+## Configuration
+
+See `.env.example`. Highlights:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `FANG_AUTH_FILE` | `FangSession` | Auth folder name |
-| `FANG_PHONE_NUMBER` | - | Pre-fill the pairing number |
-| `FANG_OWNERS` | - | Comma-separated owner numbers |
-| `FANG_MODS` | - | Comma-separated moderator numbers |
-| `FANG_LANGUAGE` | `en` | Default language |
-| `FANG_BUTTONS` | `true` | Interactive messages |
-| `FANG_AUTO_VIEW_STATUS` | `true` | Auto-view WhatsApp statuses |
-| `PORT` | `3000` | Web panel port |
+| `FANG_OWNERS` | - | Comma-separated owner numbers (E.164) |
+| `FANG_AI_PROVIDER` | `openrouter` | AI provider (`openrouter`, `openai`, `anthropic`...) |
+| `FANG_AI_MODEL` | auto | Model id; auto-picked from the provider catalog when empty |
+| `OPENROUTER_API_KEY` | - | Provider key (or the matching key for another provider) |
+| `FANG_PERMISSION_MODE` | `ask` | Tool permissions: `full`, `ask` or `plan` |
+| `FANG_BUDGET_USER` | `50000` | Daily tokens per user |
+| `FANG_AUTO_VIEW_STATUS` | `true` | Auto-view status updates |
+| `FANG_TELEGRAM_TOKEN` / `FANG_DISCORD_TOKEN` | - | Enable extra channels |
 
 ## Layout
 
@@ -46,9 +56,29 @@ Configuration lives in `.env` (see `.env.example`):
 index.js            supervisor (pairing flow, restart on crash)
 main.js             WhatsApp connection, handler and plugin loading
 handler.js          command dispatch, permissions, group events
+server.js           web panel (express + socket.io)
+tui.js              terminal interface entry
 config.js           global configuration
 constants.js        default user / chat / bot settings
-plugins/            commands and capabilities (hot-reloaded)
-src/libraries/      internal libraries (socket wrapper, serializer, auth...)
-src/languages/      translation files
+plugins/            commands, grouped by category (hot-reloaded)
+  fang/ system/ menu/ group/ owner/ games/ downloaders/ search/
+  sticker/ converter/ maker/ tools/ info/ random/ nsfw/ ai/
+  mipilot/ misc/
+src/
+  ai/               agent, tools, providers, sub-agents
+  core/             sqlite storage, roles, memory, persona, budget, scheduler, pairing
+  channels/         Telegram and Discord adapters
+  libraries/        WhatsApp socket wrapper, serializer, auth, converters
+  security/         permission policy
+  tui/              terminal interface (pi-tui)
+  languages/        translations
+docs/               blueprint and design notes
+scripts/            install, check and test scripts
+config/soul/        persona markdown files
 ```
+
+More detail in [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+
+## License
+
+GPL-3.0-or-later. Portions adapted from TheMystic-Bot-MD (c) BrunoSobrino, GPL-3.0.
