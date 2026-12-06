@@ -1,0 +1,91 @@
+// Fang's AI brain: pi-ai for the LLM API, pi-agent-core for the agent loop.
+//
+// Configuration (env):
+//   FANG_AI_PROVIDER  provider id, e.g. openai, anthropic, openrouter
+//   FANG_AI_MODEL     model id, e.g. gpt-4o-mini, claude-sonnet-4-5
+//   FANG_AI_SYSTEM_PROMPT, FANG_AI_MAX_HISTORY
+// Provider API keys are the standard pi-ai env vars (OPENAI_API_KEY, ...).
+import { Agent } from '@earendil-works/pi-agent-core';
+import { builtinModels } from '@earendil-works/pi-ai/providers/all';
+
+const DEFAULT_PROMPT = `You are Fang, an AI agent living inside WhatsApp.
+You are helpful, direct and concise. Keep replies short enough to read in a chat.
+You can use tools when they are available. Never invent tool results.`;
+
+let models = null;
+let model = null;
+const agents = new Map();
+
+function initAI() {
+  if (models) return;
+  models = builtinModels();
+  const provider = process.env.FANG_AI_PROVIDER || 'openai';
+  const modelId = process.env.FANG_AI_MODEL || 'gpt-4o-mini';
+  model = models.getModel(provider, modelId);
+  if (!model) {
+    throw new Error(
+      `AI model not found: ${provider}/${modelId}. Check FANG_AI_PROVIDER/FANG_AI_MODEL.`,
+    );
+  }
+}
+
+function maxHistory() {
+  const value = parseInt(process.env.FANG_AI_MAX_HISTORY || '40', 10);
+  return Number.isFinite(value) && value > 0 ? value : 40;
+}
+
+function savedMessages(chat) {
+  return global.db?.data?.ai?.chats?.[chat] || [];
+}
+
+function persistMessages(chat, messages) {
+  if (!global.db?.data) return;
+  global.db.data.ai = global.db.data.ai || { chats: {} };
+  global.db.data.ai.chats[chat] = JSON.parse(
+    JSON.stringify(messages.slice(-maxHistory())),
+  );
+}
+
+export function getAgentForChat(chat) {
+  initAI();
+  if (agents.has(chat)) return agents.get(chat);
+
+  const agent = new Agent({
+    initialState: {
+      systemPrompt: process.env.FANG_AI_SYSTEM_PROMPT || DEFAULT_PROMPT,
+      model,
+    },
+    streamFn: models.streamSimple.bind(models),
+  });
+
+  const history = savedMessages(chat);
+  if (history.length) agent.state.messages = history;
+
+  agents.set(chat, agent);
+  return agent;
+}
+
+function extractText(messages) {
+  const last = [...messages].reverse().find((message) => message.role === 'assistant');
+  if (!last) return '';
+  if (typeof last.content === 'string') return last.content.trim();
+  if (!Array.isArray(last.content)) return '';
+  return last.content
+    .filter((block) => block?.type === 'text')
+    .map((block) => block.text)
+    .join('\n')
+    .trim();
+}
+
+export async function askFang(chat, text) {
+  const agent = getAgentForChat(chat);
+  await agent.prompt(text);
+  const messages = agent.state.messages;
+  persistMessages(chat, messages);
+  return extractText(messages);
+}
+
+export function resetAgent(chat) {
+  agents.delete(chat);
+  if (global.db?.data?.ai?.chats) delete global.db.data.ai.chats[chat];
+}
