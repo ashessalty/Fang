@@ -49,6 +49,8 @@ const COMMUNITY_EXTENSIONS = [
   { pkg: '@supierior/pi-rules', purpose: 'path-scoped rules' },
   { pkg: '@gonrocca/zero-pi', purpose: 'spec-driven workflow' },
   { pkg: 'pi-persona', purpose: 'identity swapping' },
+  { pkg: 'pi-subagents', purpose: 'sub-agent delegation' },
+  { pkg: 'oh-my-pi', purpose: 'multi-agent orchestration' },
   { pkg: 'pi-one-ui', purpose: 'UI theme' },
   { pkg: 'pi-candy', purpose: 'UI theme' },
   { pkg: 'pi-currency', purpose: 'UI currency' },

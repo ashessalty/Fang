@@ -178,11 +178,18 @@ async function connectionUpdate(update) {
   if (qr && (opcion === '1' || methodCodeQR)) {
     console.log(chalk.yellow('[ INFO ] Scan the QR code:'));
     qrcode.generate(qr, { small: true });
+    global.panelEmit?.('qr', qr);
   }
 
   if (connection === 'open') {
     hasOpenedOnce = true;
     console.log(chalk.green('[ INFO ] Connected to WhatsApp.'));
+    global.panelEmit?.('state', {
+      connected: true,
+      number: global.conn?.user?.id?.split('@')[0] || '',
+      plugins: Object.keys(global.plugins || {}).length,
+      uptime: '0h 0m 0s',
+    });
   }
 
   if (connection !== 'close') return;
