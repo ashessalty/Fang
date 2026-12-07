@@ -60,6 +60,7 @@ export default {
     const groups = {}
     for (const p of ctx.plugins.plugins.values()) {
       if (!p.run) continue
+      if (!ctx.isOwner && (p.ownerOnly || p.category === 'nsfw')) continue // don't advertise what they can't use
       ;(groups[p.category ?? 'misc'] ??= []).push(...p.commands)
     }
     const sections = Object.entries(groups)
