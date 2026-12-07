@@ -84,7 +84,7 @@ git commit -m "feat(downloader): add support for a new platform"
 └── package.json
 ```
 
-Plugins can live in any subfolder under `plugins/` - the loader is recursive and hot-reloads on save.
+Plugins can live in any subfolder under `plugins/` - the loader is recursive and hot-reloads on save. The full reference is in [docs/plugins.md](docs/plugins.md).
 
 ## Writing a plugin
 

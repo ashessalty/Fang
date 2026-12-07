@@ -95,6 +95,8 @@ Drop a `.js` file anywhere under `plugins/`. It hot-reloads on save.
 and helpers `reply, send, react, download, target(), user(), group(), isAdmin(), isBotAdmin()`.
 `ctx.app` holds `db` (chat/global/user data), `store` (message cache), `groupCache`, `bots`, `getGroup()`.
 
+Full reference: [docs/plugins.md](docs/plugins.md).
+
 ## Development
 
     npm run check    # parse every JS file
