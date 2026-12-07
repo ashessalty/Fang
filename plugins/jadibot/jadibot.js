@@ -15,15 +15,18 @@ export default {
     if (!subBots.enabled) return ctx.reply('Sub-bots are disabled.')
     if (ctx.isGroup) return ctx.reply('Please use this in a private chat with me, the pairing code is personal.')
 
-    const number = ctx.sender.replace(/\D/g, '')
+    // pairing needs the phone number: ctx.sender may be a LID, so prefer the
+    // phone-number JID (participantAlt / remoteJidAlt) when it is known
+    const phoneJid = [ctx.senderAlt, ctx.senderJid].find((j) => j?.endsWith('@s.whatsapp.net'))
+    const number = String(phoneJid ?? ctx.sender).replace(/\D/g, '')
     const id = `sub-${number}`
+    const running = app.bots.get(id) ?? app.bots.get(`sub-${ctx.sender.replace(/\D/g, '')}`)
     if (ctx.command === 'stopbot') {
-      const bot = app.bots.get(id)
-      if (!bot) return ctx.reply('You don’t have a sub-bot running.')
-      await bot.logout()
+      if (!running) return ctx.reply('You don’t have a sub-bot running.')
+      await running.logout()
       return ctx.reply('Your sub-bot was stopped and its session removed.')
     }
-    if (app.bots.has(id)) return ctx.reply('Your sub-bot is already running. Use stopbot to remove it.')
+    if (running) return ctx.reply('Your sub-bot is already running. Use stopbot to remove it.')
     if (app.bots.size - 1 >= subBots.max) return ctx.reply('All sub-bot slots are in use right now.')
 
     await ctx.reply('Starting your bot... a pairing code will arrive in a few seconds.\nThen: WhatsApp → Linked devices → Link with phone number → enter the code.')

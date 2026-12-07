@@ -42,7 +42,9 @@ export default {
       return ctx.reply(`💵 Withdrew ${n}. Wallet: ${u.coins}`)
     }
     if (['give', 'pay'].includes(cmd)) {
-      const t = ctx.target(), n = amount(ctx.args.find((a) => /^(\d+|all)$/.test(a) && a.length < 9), u.coins)
+      const t = ctx.target()
+      // skip the number that was used as the target: `.give 1234 100` pays 100, not 1234
+      const n = amount(ctx.args.find((a) => /^(\d+|all)$/.test(a) && a.length < 9 && num(a) !== num(t)), u.coins)
       if (!t || !(n >= 1)) return ctx.reply(`Usage: ${ctx.config.prefix}give @user <amount>`)
       if (ctx.senderIds.includes(num(t))) return ctx.reply('You can’t pay yourself.')
       if (n > u.coins) return ctx.reply(`You only have ${u.coins} coins.`)
@@ -50,7 +52,7 @@ export default {
       return ctx.send({ text: `Sent ${n} coins to @${num(t)}.`, mentions: [t] }, { quoted: ctx.m })
     }
     // leaderboard
-    const rows = Object.entries(ctx.app.db.data.users).map(([id, x]) => [id, x.coins + x.bank, x.name]).sort((a, b) => b[1] - a[1]).slice(0, 10)
+    const rows = Object.entries(ctx.app.db.data.users).map(([id, x]) => [id, (x.coins ?? 0) + (x.bank ?? 0), x.name]).sort((a, b) => b[1] - a[1]).slice(0, 10)
     await ctx.reply(`🏆 *Richest users*\n${rows.map(([id, v, n], i) => `${i + 1}. ${n || `+${id}`} — ${v}`).join('\n')}`)
   },
 }
