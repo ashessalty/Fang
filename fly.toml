@@ -8,10 +8,9 @@ primary_region = "iad"
 
 [env]
   PORT = "3000"
-  # With the volume below enabled, also uncomment these:
-  # SESSION_DIR = "/data/session"
-  # DATA_FILE = "/data/db.json"
-  # SUBBOTS_DIR = "/data/sessions"
+  SESSION_DIR = "/data/session"
+  DATA_FILE = "/data/db.json"
+  SUBBOTS_DIR = "/data/sessions"
 
 [http_service]
   internal_port = 3000
@@ -26,8 +25,8 @@ primary_region = "iad"
   memory = "1gb"
 
 # Persistent storage: keeps the WhatsApp session and the database across
-# restarts. Create it once, then uncomment:
+# restarts. Create the volume once before the first deploy:
 #   fly volumes create fang_data --size 3
-# [mounts]
-#   source = "fang_data"
-#   destination = "/data"
+[mounts]
+  source = "fang_data"
+  destination = "/data"
