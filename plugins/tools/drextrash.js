@@ -3,7 +3,17 @@ import { catalog, findEndpoint, call } from '../../lib/drextrash.js'
 const MAX_OUTPUT = 12_000
 const CHUNK = 3_500
 
-const chunks = (text) => text.match(new RegExp(`[\\s\\S]{1,${CHUNK}}`, 'g')) ?? [text]
+// Split by code point: a fixed-length regex slice can cut an emoji in half.
+const chunks = (text) => {
+  const out = []
+  let buf = ''
+  for (const ch of text) {
+    if (buf.length + ch.length > CHUNK) { out.push(buf); buf = '' }
+    buf += ch
+  }
+  if (buf) out.push(buf)
+  return out.length ? out : [text]
+}
 
 export default {
   name: 'drextrash', commands: ['dt', 'dapi'], category: 'tools', cooldown: 5,

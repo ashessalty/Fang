@@ -23,7 +23,7 @@ export default {
     const dir = path.join(os.tmpdir(), `fang-${crypto.randomBytes(5).toString('hex')}`)
     const args = [
       '--no-playlist', '--no-warnings', '--max-filesize', `${maxMB}M`,
-      '--match-filter', `duration<=${maxMinutes * 60}`,
+      '--match-filter', `duration <=? ${maxMinutes * 60}`,
       '--no-simulate', '--print', 'title', '--print', 'after_move:filepath',
       '-o', path.join(dir, '%(id)s.%(ext)s'),
       ...(ctx.app.currentProxy ? ['--proxy', ctx.app.currentProxy] : []),
@@ -40,6 +40,9 @@ export default {
       const buf = await fs.readFile(file)
       await ctx.reply(audio ? { audio: buf, mimetype: 'audio/mpeg', fileName: `${title}.mp3` } : { video: buf, caption: title })
       await ctx.react('✅')
+    } catch (err) {
+      const msg = String(err?.message ?? err).trim().split('\n').filter(Boolean).at(-1) ?? 'unknown error'
+      await ctx.reply(`Download failed: ${msg}`).catch(() => {})
     } finally {
       running--
       await fs.rm(dir, { recursive: true, force: true })
