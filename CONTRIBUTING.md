@@ -41,7 +41,7 @@ Use the [feature request](https://github.com/ashessalty/Fang/issues/new?assignee
    - `refactor/description` - refactoring
 
 4. Keep changes small and focused. **One commit = one logical change.**
-5. Check your work: `node scripts/check.js` parses every JS file in the project. If ESLint is installed, you can also run `npx eslint .`.
+5. Check your work: `npm run check` parses every JS file, `npm run lint` runs ESLint and `npm test` runs the test suite.
 6. **Push** the branch to your fork and open a **pull request** against `master`.
 7. In the PR description: what changed, why, how to test it, and reference the issue with `Fixes #N`.
 
@@ -76,6 +76,7 @@ git commit -m "feat(downloader): add support for a new platform"
 ├── lib/              # core: bot connection, plugins, context, db, store, media, ai...
 ├── plugins/          # commands (object API), grouped in folders
 ├── src/libraries/    # loadenv.js, wa-version.js
+├── test/             # node:test suite
 ├── scripts/check.js  # syntax check for every JS file
 ├── config.js         # 2.0 configuration object
 ├── main.js           # entry: shared app state, plugin manager, bot connections
@@ -123,7 +124,8 @@ See the [Install and run](README.md#install-and-run) section of the README.
 ## Final checklist before opening your PR
 
 - [ ] The change is small and focused
-- [ ] `node scripts/check.js` passes
+- [ ] `npm run check` passes
+- [ ] `npm run lint` and `npm test` pass
 - [ ] The commit follows the conventional format
 - [ ] The branch is up to date with `upstream/master`
 - [ ] The PR description explains what, why and how to test

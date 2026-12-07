@@ -52,6 +52,13 @@
 | `dl`, `mp3`, `play` | `yt-dlp` (and ffmpeg) in PATH |
 | `ai`, `autoai` | `AI_API_KEY` (see config.js: Anthropic by default, or any OpenAI-compatible API) |
 
+### Web panel
+
+    node . --server            # dashboard on http://localhost:3000
+    PORT=8080 node . --server  # or another port
+
+A small dependency-free dashboard shows the connection status and the QR / pairing code, so a headless deploy can be linked from the browser. The password comes from `WEB_PASSWORD`, or is generated once and saved in `data/panel-password.txt`. The Docker image and the Procfile already start with `--server`.
+
 ## Network and proxies
 
 Everything (the WhatsApp websocket, media transfers, downloads, AI and API calls) goes through one proxy layer.
@@ -85,6 +92,12 @@ Drop a `.js` file anywhere under `plugins/`. It hot-reloads on save.
 `ctx`: `sock, m, jid, isGroup, sender, senderJid, senderIds, text, command, args, query, type, body, quoted, mentioned, isOwner, botId, app`
 and helpers `reply, send, react, download, target(), user(), group(), isAdmin(), isBotAdmin()`.
 `ctx.app` holds `db` (chat/global/user data), `store` (message cache), `groupCache`, `bots`, `getGroup()`.
+
+## Development
+
+    npm run check    # parse every JS file
+    npm run lint     # ESLint
+    npm test         # node:test suite (test/)
 
 ## Deploy
 
