@@ -1,34 +1,38 @@
-// ESLint 9 uses flat config: this replaces the old `.eslintrc.json`, which
-// ESLint 9 no longer reads (eslintrc format) and which also extended "google"
-// without having `eslint-config-google` installed.
+// ESLint 9 flat config. The previous config extended eslint-config-google,
+// which was never installed and enforces a style the codebase does not follow
+// (semicolons, jsdoc...). We keep ESLint's recommended correctness rules and
+// the Node globals instead, so `npm run lint` catches real mistakes.
 import js from '@eslint/js';
-import google from 'eslint-config-google';
 import globals from 'globals';
-
-// eslint-config-google 0.14.0 still ships three rules removed in ESLint 9
-// (valid-jsdoc, require-jsdoc and no-catch-shadow): they are dropped from the
-// set and the rest of Google's rules are used as-is.
-const {
-  'valid-jsdoc': _validJsdoc,
-  'require-jsdoc': _requireJsdoc,
-  'no-catch-shadow': _noCatchShadow,
-  ...googleRules
-} = google.rules;
 
 export default [
   js.configs.recommended,
   {
-    rules: googleRules,
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: {
         ...globals.node,
-        ...globals.es2021,
+        fetch: 'readonly',
+        FormData: 'readonly',
+        Blob: 'readonly',
+        AbortSignal: 'readonly',
       },
+    },
+    rules: {
+      'no-unused-vars': ['error', {argsIgnorePattern: '^_', caughtErrors: 'none'}],
+      // best-effort operations (optional API data, unreadable files) use empty catches on purpose
+      'no-empty': ['error', {allowEmptyCatch: true}],
     },
   },
   {
-    ignores: ['node_modules/**'],
+    ignores: [
+      'node_modules/**',
+      'session/**',
+      'sessions/**',
+      'data/**',
+      'src/tmp/**',
+      'FangSession/**',
+    ],
   },
 ];
