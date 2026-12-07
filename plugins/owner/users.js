@@ -2,8 +2,8 @@ import { num } from '../../lib/util.js'
 
 export default {
   name: 'users', category: 'owner', ownerOnly: true,
-  commands: ['ban', 'unban', 'banlist', 'addprem', 'delprem', 'setprefix', 'backup', 'stats'],
-  description: 'ban/unban @user, banlist, addprem/delprem @user, setprefix <char>, backup (sends the database), stats',
+  commands: ['ban', 'unban', 'banlist', 'addprem', 'delprem', 'addlimit', 'addxp', 'resetuser', 'setprefix', 'backup', 'stats'],
+  description: 'ban/unban @user, banlist, addprem/delprem @user, addlimit/addxp @user <n>, resetuser @user, setprefix <char>, backup (sends the database), stats',
   async run(ctx) {
     const { db } = ctx.app
     const t = ctx.target()
@@ -17,6 +17,24 @@ export default {
       case 'unban': return flag('banned', false, 'is unbanned')
       case 'addprem': return flag('premium', true, 'is now premium')
       case 'delprem': return flag('premium', false, 'is no longer premium')
+      case 'addlimit': {
+        if (!t) return ctx.reply(`Usage: ${ctx.config.prefix}addlimit @user <n>`)
+        const amount = parseInt(ctx.args.filter((a) => /^-?\d+$/.test(a) && a.replace(/\D/g, '') !== num(t)).pop()) || 0
+        const u = db.user(num(t)); u.limit = (u.limit || 0) + amount; db.save()
+        return ctx.send({ text: `@${num(t)} now has ${u.limit} diamonds.`, mentions: [t] })
+      }
+      case 'addxp': {
+        if (!t) return ctx.reply(`Usage: ${ctx.config.prefix}addxp @user <n>`)
+        const amount = parseInt(ctx.args.filter((a) => /^-?\d+$/.test(a) && a.replace(/\D/g, '') !== num(t)).pop()) || 0
+        const u = db.user(num(t)); u.xp = (u.xp || 0) + amount; db.save()
+        return ctx.send({ text: `@${num(t)} now has ${u.xp} XP.`, mentions: [t] })
+      }
+      case 'resetuser': {
+        if (!t) return ctx.reply(`Usage: ${ctx.config.prefix}resetuser @user`)
+        delete db.data.users[num(t)]
+        db.save()
+        return ctx.send({ text: `@${num(t)} was reset.`, mentions: [t] })
+      }
       case 'banlist': {
         const ids = Object.entries(db.data.users).filter(([, u]) => u.banned).map(([id]) => id)
         return ctx.send({ text: ids.length ? ids.map((i) => `@${i}`).join('\n') : 'Nobody is banned.', mentions: ids.map((i) => `${i}@s.whatsapp.net`) })

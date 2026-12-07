@@ -32,10 +32,14 @@ function run() {
 }
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.on(sig, () => {
+  process.once(sig, () => {
+    // Let main.js shut down (and flush the database) before we exit: on Docker,
+    // the container is killed as soon as PID 1 exits.
+    const done = () => process.exit(0)
     child?.removeAllListeners('exit')
+    child?.once('exit', done)
     child?.kill(sig)
-    process.exit(0)
+    setTimeout(done, 5000).unref()
   })
 }
 

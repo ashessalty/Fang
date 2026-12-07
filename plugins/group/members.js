@@ -1,6 +1,6 @@
 import { num } from '../../lib/util.js'
 
-const actions = { add: 'add', kick: 'remove', remove: 'remove', promote: 'promote', demote: 'demote' }
+const actions = { add: 'add', kick: 'remove', remove: 'remove', kick2: 'remove', echar2: 'remove', hechar2: 'remove', sacar2: 'remove', promote: 'promote', demote: 'demote' }
 
 export default {
   name: 'members', commands: Object.keys(actions), category: 'group', groupOnly: true, admin: true, botAdmin: true,

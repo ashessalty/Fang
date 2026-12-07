@@ -47,7 +47,7 @@ function schedule(app, r) {
 
 export default {
   name: 'utility', category: 'tools', cooldown: 3,
-  commands: ['calc', 'qr', 'time', 'remind'],
+  commands: ['calc', 'qr', 'qrcode', 'time', 'remind'],
   description: 'calc <expression>, qr <text>, time <Area/City>, remind <10m|2h|1d> <text>',
   usage: 'calc (2+3)*4^2 | qr https://example.com | time Asia/Tokyo | remind 30m call mum',
   events: {
@@ -62,7 +62,8 @@ export default {
         if (!ctx.query) return ctx.reply(`Usage: ${ctx.config.prefix}calc 2+2*3`)
         try { return ctx.reply(`${ctx.query} = *${calc(ctx.query)}*`) } catch (e) { return ctx.reply(`Can’t calculate that: ${e.message}`) }
       }
-      case 'qr': {
+      case 'qr':
+      case 'qrcode': {
         const text = ctx.query || ctx.quoted?.text
         if (!text) return ctx.reply(`Usage: ${ctx.config.prefix}qr <text or link>`)
         return ctx.reply({ image: await QRCode.toBuffer(text, { width: 512, margin: 2 }) })

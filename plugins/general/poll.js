@@ -1,7 +1,7 @@
 import { getAggregateVotesInPollMessage } from 'baileys'
 
 export default {
-  name: 'poll', commands: ['poll', 'votes'], category: 'general',
+  name: 'poll', commands: ['poll', 'votes', 'encuesta'], category: 'general',
   description: 'Create a poll, or read votes by replying to one',
   usage: 'poll Question | option 1 | option 2 ...',
   events: {

@@ -4,9 +4,11 @@ export default {
   // Owner phone numbers (digits only, with country code). A LID number also works.
   owners: ['5219996125657', '5492916450307', '5493794297363', '59169082575', '595972184435', '5215533827255'],
   pairingNumber: process.env.PAIRING_NUMBER || '',
-  sessionDir: 'session',
+  // Overridable so a platform volume (Fly, Railway, Render disk...) can keep
+  // the WhatsApp session and the database across restarts and deploys.
+  sessionDir: process.env.SESSION_DIR || 'session',
   pluginDir: 'plugins',
-  dataFile: 'data/db.json',
+  dataFile: process.env.DATA_FILE || 'data/db.json',
   markOnline: false,
   messageCache: 3000,
   groupCacheTtl: 5 * 60 * 1000,
@@ -22,7 +24,7 @@ export default {
   keepAliveIntervalMs: 25_000,
 
   // ---- Sub-bots (.jadibot): let people link their own number as a Fang bot ---
-  subBots: { enabled: true, max: 5, dir: 'sessions' },
+  subBots: { enabled: true, max: 5, dir: process.env.SUBBOTS_DIR || 'sessions' },
 
   // ---- AI: provider "anthropic", or "openai" for any OpenAI-compatible API ---
   // (OpenAI, OpenRouter, Groq, Ollama, LM Studio...). Keep the key in env vars.
