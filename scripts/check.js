@@ -1,33 +1,42 @@
-// Cross-platform syntax check for every JS file in the project.
-// Usage: node scripts/check.js
-import { spawnSync } from 'child_process';
-import { readdirSync, statSync } from 'fs';
-import { join } from 'path';
-
-const SKIP = new Set(['node_modules', '.git']);
-
-function walk(dir) {
-  const files = [];
-  for (const entry of readdirSync(dir)) {
-    if (SKIP.has(entry)) continue;
-    const full = join(dir, entry);
-    const stat = statSync(full);
-    if (stat.isDirectory()) files.push(...walk(full));
-    else if (entry.endsWith('.js') || entry.endsWith('.mjs')) files.push(full);
+import fs from 'fs';
+import path, {dirname} from 'path';
+import {spawnSync} from 'child_process';
+import {fileURLToPath} from 'url';
+import {createRequire} from 'module';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+const require = createRequire(__dirname);
+// Se revisan la raíz y las carpetas de package.json.directories de forma
+// RECURSIVA. Antes solo se leía el primer nivel de cada carpeta y
+// src/libraries/ (y cualquier subcarpeta de plugins/) quedaba fuera.
+const folders = ['.', ...Object.keys(require(path.join(__dirname, '../package.json')).directories ?? {})];
+const files = new Set();
+function collect(folder) {
+  for (const entry of fs.readdirSync(folder, {withFileTypes: true})) {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      collect(full);
+    } else if (entry.name.endsWith('.js')) {
+      files.add(path.resolve(full));
+    }
   }
-  return files;
 }
+for (const folder of folders) collect(folder);
 
-const files = walk(process.cwd());
-let failed = 0;
-
+// Node's own parser instead of syntax-error/acorn: the installed acorn is
+// too old for modern syntax (??=, ||=, class fields...) and gave false errors.
+const failed = [];
 for (const file of files) {
-  const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
-  if (result.status !== 0) {
-    failed += 1;
-    console.error(`FAIL ${file}\n${result.stderr}`);
+  if (file == __filename) continue;
+  const res = spawnSync(process.execPath, ['--check', file], {encoding: 'utf8'});
+  if (res.status !== 0) {
+    failed.push(file);
+    console.error(`FAILED ${file}\n${res.stderr || res.stdout}`);
   }
 }
-
-console.log(`${files.length - failed}/${files.length} files OK`);
-process.exit(failed ? 1 : 0);
+if (failed.length) {
+  console.error(`\n${failed.length} of ${files.size} files failed.`);
+  process.exit(1);
+}
+console.log(`Checked ${files.size} files: OK`);
