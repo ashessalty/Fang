@@ -23,6 +23,11 @@ const app = {
   proxyIndex: 0,
 }
 config.prefix = app.db.getGlobal('prefix', config.prefix) // .setprefix persists here
+// Never lose pending database writes: flush before any exit path and on Ctrl+C/SIGTERM.
+process.once('exit', () => app.db.flush())
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.once(sig, () => { app.db.flush(); process.exit(0) })
+}
 app.getGroup = async (sock, jid) => {
   let md = app.groupCache.get(jid)
   if (!md) { md = await sock.groupMetadata(jid); app.groupCache.set(jid, md) }
@@ -41,7 +46,7 @@ if (process.argv.includes('--server')) {
 startBot(app, {
   id: 'main', sessionDir: config.sessionDir, pairingNumber: config.pairingNumber,
   onQR: (qr) => { if (app.panel) app.panel.qr = qr },
-  onOpen: () => { if (app.panel) app.panel.qr = null },
+  onOpen: () => { if (app.panel) { app.panel.qr = null; app.panel.pairing = null } },
   onPairingCode: (code) => {
     console.log(`[main] pairing code: ${code}`)
     if (app.panel) app.panel.pairing = code
@@ -52,8 +57,9 @@ startBot(app, {
 // bring sub-bots back after a restart
 const { subBots } = config
 if (subBots.enabled && fs.existsSync(subBots.dir)) {
-  for (const n of fs.readdirSync(subBots.dir)) {
-    const dir = path.join(subBots.dir, n)
-    startBot(app, { id: `sub-${n}`, sessionDir: dir, onFatal: () => fs.rmSync(dir, { recursive: true, force: true }) })
+  for (const entry of fs.readdirSync(subBots.dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const dir = path.join(subBots.dir, entry.name)
+    startBot(app, { id: `sub-${entry.name}`, sessionDir: dir, onFatal: () => fs.rmSync(dir, { recursive: true, force: true }) })
   }
 }
