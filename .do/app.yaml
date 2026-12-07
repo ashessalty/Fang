@@ -1,0 +1,17 @@
+# DigitalOcean App Platform: doctl apps create --spec .do/app.yaml
+# (or connect the repo from the dashboard and let it read the Dockerfile).
+# App Platform storage is ephemeral: the WhatsApp session is lost on every
+# deploy/restart, so re-link the device from the web panel after a deploy.
+name: fang
+services:
+  - name: fang
+    dockerfile_path: Dockerfile
+    github:
+      repo: ashessalty/Fang
+      branch: master
+      deploy_on_push: true
+    http_port: 3000
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    # Set WEB_PASSWORD in the dashboard (Settings -> Environment variables):
+    # without it the panel logs a generated password on every cold start.

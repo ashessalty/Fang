@@ -2,5 +2,21 @@ services:
   - type: web
     name: fang
     env: docker
-    region: Frankfurt
+    region: frankfurt
     plan: free
+    healthCheckPath: /
+    envVars:
+      - key: WEB_PASSWORD
+        generateValue: true
+      # Persistent disk (paid plans) keeps the WhatsApp session across deploys.
+      # Uncomment the disk below and these variables:
+      # - key: SESSION_DIR
+      #   value: /data/session
+      # - key: DATA_FILE
+      #   value: /data/db.json
+      # - key: SUBBOTS_DIR
+      #   value: /data/sessions
+    # disk:
+    #   name: fang-data
+    #   mountPath: /data
+    #   sizeGB: 1

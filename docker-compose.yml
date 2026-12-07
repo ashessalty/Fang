@@ -1,0 +1,23 @@
+# Docker Compose for a VPS or any Docker host: docker compose up -d
+services:
+  fang:
+    build: .
+    container_name: fang
+    restart: unless-stopped
+    # Panel bound to localhost on purpose: reach it with an SSH tunnel
+    # (ssh -L 3000:localhost:3000 user@vps) or put a TLS reverse proxy in front.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - WEB_PASSWORD=${WEB_PASSWORD:-}
+      - SESSION_DIR=/data/session
+      - DATA_FILE=/data/db.json
+      - SUBBOTS_DIR=/data/sessions
+      # - PAIRING_NUMBER=
+      # - AI_API_KEY=
+      # - PROXY_URL=
+    volumes:
+      - fang_data:/data
+
+volumes:
+  fang_data:

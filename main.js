@@ -28,6 +28,11 @@ process.once('exit', () => app.db.flush())
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => { app.db.flush(); process.exit(0) })
 }
+// The launcher (index.js) asks for a clean shutdown over IPC: the portable path
+// on Windows, where a killed child cannot run its own handlers.
+process.on('message', (msg) => {
+  if (msg === 'shutdown') { app.db.flush(); process.exit(0) }
+})
 app.getGroup = async (sock, jid) => {
   let md = app.groupCache.get(jid)
   if (!md) { md = await sock.groupMetadata(jid); app.groupCache.set(jid, md) }

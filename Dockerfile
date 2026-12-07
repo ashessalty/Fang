@@ -1,10 +1,14 @@
 FROM node:26-bookworm
 
+WORKDIR /app
+
 RUN apt-get update && \
   apt-get install -y \
   ffmpeg \
   imagemagick \
-  webp && \
+  webp \
+  git \
+  yt-dlp && \
   apt-get upgrade -y && \
   rm -rf /var/lib/apt/lists/*
 

@@ -8,6 +8,8 @@ export default {
       '',
       main ? `• wa.me/${String(main).split('@')[0]}` : '• not configured',
       ctx.config.channel && `📢 Channel: ${ctx.config.channel}`,
+      ctx.config.supportGroup && `👥 Group: ${ctx.config.supportGroup}`,
+      ctx.config.telegram && `✈️ Telegram: ${ctx.config.telegram}`,
       ctx.config.repo && `💻 Repository: ${ctx.config.repo}`,
     ].filter(Boolean)
     await ctx.reply(lines.join('\n'))

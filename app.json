@@ -2,5 +2,29 @@
   "name": "Fang",
   "description": "An automated WhatsApp chatbot built on Node.js with plugins, many functions and customizations.",
   "repository": "https://github.com/ashessalty/Fang",
-  "logo": "https://raw.githubusercontent.com/ashessalty/Fang/master/assets/fanglogo.jpg"
+  "logo": "https://raw.githubusercontent.com/ashessalty/Fang/master/assets/fanglogo.jpg",
+  "keywords": ["whatsapp", "bot", "baileys", "chatbot", "nodejs"],
+  "stack": "heroku-24",
+  "formation": {
+    "web": { "quantity": 1, "size": "basic" }
+  },
+  "env": {
+    "WEB_PASSWORD": {
+      "description": "Password for the web panel (it links the device and shows the bot status).",
+      "required": false
+    },
+    "PAIRING_NUMBER": {
+      "description": "Phone number to pair with (country code, digits only). Leave empty to scan the QR from the panel.",
+      "required": false
+    },
+    "AI_API_KEY": {
+      "description": "Key for the ai/autoai commands (Anthropic by default, or any OpenAI-compatible API).",
+      "required": false
+    },
+    "PROXY_URL": {
+      "description": "Optional proxy for the WhatsApp connection and every request, e.g. socks5://user:pass@host:1080",
+      "required": false
+    }
+  },
+  "buildpacks": [{ "url": "heroku/nodejs" }]
 }

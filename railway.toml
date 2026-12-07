@@ -1,0 +1,15 @@
+# Railway: deploy from the repo (it reads this file) or `railway up`.
+# Railway injects PORT automatically; the panel listens on it.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+
+# Persistent storage: add a volume in the service settings mounted at /data,
+# then set these variables:
+#   SESSION_DIR=/data/session
+#   DATA_FILE=/data/db.json
+#   SUBBOTS_DIR=/data/sessions

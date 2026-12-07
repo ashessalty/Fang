@@ -33,13 +33,15 @@ function run() {
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.once(sig, () => {
-    // Let main.js shut down (and flush the database) before we exit: on Docker,
-    // the container is killed as soon as PID 1 exits.
+    // Ask main.js to shut down cleanly (it flushes the database) and wait for
+    // it. On Windows a child killed with a signal gets no chance to clean up,
+    // so the IPC message is the portable path; kill is only the fallback.
     const done = () => process.exit(0)
     child?.removeAllListeners('exit')
     child?.once('exit', done)
-    child?.kill(sig)
-    setTimeout(done, 5000).unref()
+    try { child?.send('shutdown', () => {}) } catch {}
+    setTimeout(() => child?.kill(sig), 2000).unref()
+    setTimeout(done, 7000).unref()
   })
 }
 

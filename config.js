@@ -2,7 +2,7 @@ export default {
   name: 'Fang',
   prefix: '.',
   // Owner phone numbers (digits only, with country code). A LID number also works.
-  owners: ['5219996125657', '5492916450307', '5493794297363', '59169082575', '595972184435', '5215533827255'],
+  owners: ['254732647560'],
   pairingNumber: process.env.PAIRING_NUMBER || '',
   // Overridable so a platform volume (Fly, Railway, Render disk...) can keep
   // the WhatsApp session and the database across restarts and deploys.
@@ -53,7 +53,9 @@ export default {
   packname: 'Sticker',
   watermark: 'Fang',
   title: 'Fang',
-  channel: 'https://whatsapp.com/channel/0029Vaein6eInlqIsCXpDs3y',
+  channel: 'https://whatsapp.com/channel/0029Vb8uiZtGehERQYCwiM2H',
+  supportGroup: 'https://chat.whatsapp.com/CTbE3DfOmtuKxLA1ujEbaj',
+  telegram: 'https://t.me/whotfisfang',
   repo: 'https://github.com/ashessalty/Fang',
   waitMessage: '*_[ ⏳ ] Loading..._*',
   buttons: process.env.USE_BUTTONS !== 'false',

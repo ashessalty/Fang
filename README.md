@@ -44,6 +44,8 @@
 
 `index.js` is a launcher that restarts `main.js` if it crashes. `lib/bot.js` owns each WhatsApp connection (the main bot and any sub-bots) and routes every Baileys event to the plugins.
 
+Platform guides: [Linux](docs/linux.md) · [macOS](docs/macos.md) · [Windows](docs/windows.md) · [Termux](docs/termux.md) · [Deploying](docs/deploy.md)
+
 ### Optional tools
 
 | Feature | Needs |
@@ -100,6 +102,8 @@ and helpers `reply, send, react, download, target(), user(), group(), isAdmin(),
     npm test         # node:test suite (test/)
 
 ## Deploy
+
+Fang runs on Heroku, Render, Railway, Fly.io, DigitalOcean, Koyeb, Replit, Glitch, Pterodactyl-style panels, any VPS and any Docker host. Per-platform instructions: [docs/deploy.md](docs/deploy.md).
 
 [![Deploy to Render](https://binbashbanana.github.io/deploy-buttons/buttons/remade/render.svg)](https://dashboard.render.com/blueprint/new?repo=https://github.com/ashessalty/Fang)
 [![Run on Repl.it](https://binbashbanana.github.io/deploy-buttons/buttons/remade/replit.svg)](https://repl.it/github/ashessalty/Fang)
