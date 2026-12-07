@@ -10,7 +10,12 @@ import { MessageStore, TTLCache } from './lib/store.js'
 
 const log = pino({ level: process.env.LOG_LEVEL || 'info' })
 process.on('unhandledRejection', (err) => log.error({ err }, 'unhandledRejection'))
-process.on('uncaughtException', (err) => log.error({ err }, 'uncaughtException'))
+// An uncaught exception leaves the process in an unknown state: log it and exit.
+// The launcher restarts us, and the exit handler below flushes the database.
+process.on('uncaughtException', (err) => {
+  log.error({ err }, 'uncaughtException')
+  process.exit(1)
+})
 
 // Shared state handed to every plugin as ctx.app / { app } in events
 const app = {
@@ -24,14 +29,17 @@ const app = {
 }
 config.prefix = app.db.getGlobal('prefix', config.prefix) // .setprefix persists here
 // Never lose pending database writes: flush before any exit path and on Ctrl+C/SIGTERM.
-process.once('exit', () => app.db.flush())
-for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.once(sig, () => { app.db.flush(); process.exit(0) })
+const shutdown = () => {
+  app.panel?.server?.close()
+  app.db.flush()
+  process.exit(0)
 }
+process.once('exit', () => app.db.flush())
+for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, shutdown)
 // The launcher (index.js) asks for a clean shutdown over IPC: the portable path
 // on Windows, where a killed child cannot run its own handlers.
 process.on('message', (msg) => {
-  if (msg === 'shutdown') { app.db.flush(); process.exit(0) }
+  if (msg === 'shutdown') shutdown()
 })
 app.getGroup = async (sock, jid) => {
   let md = app.groupCache.get(jid)

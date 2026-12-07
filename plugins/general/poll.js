@@ -11,7 +11,10 @@ export default {
         if (!update?.pollUpdates) continue
         const creation = app.store.get(key)?.message
         if (!creation) continue
+        // refresh + cap so the poll cache cannot grow forever
+        app.polls.delete(key.id)
         app.polls.set(key.id, getAggregateVotesInPollMessage({ message: creation, pollUpdates: update.pollUpdates }))
+        if (app.polls.size > 1000) app.polls.delete(app.polls.keys().next().value)
       }
     },
   },

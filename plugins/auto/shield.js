@@ -28,6 +28,10 @@ export default {
     }
     if (spam) {
       const k = `${ctx.jid}|${ctx.sender}`, now = Date.now()
+      // drop stale spam entries so the map cannot grow with every sender
+      if (hits.size > 500) {
+        for (const [key, list] of hits) if (!list.length || now - list.at(-1) > 6000) hits.delete(key)
+      }
       const list = (hits.get(k) ?? []).filter((t) => now - t < 6000)
       list.push(now); hits.set(k, list)
       if (list.length >= 7) {

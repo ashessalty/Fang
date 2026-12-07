@@ -11,6 +11,7 @@ export default {
     const now = Date.now()
     if (now - (lastGain.get(ctx.sender) ?? 0) < 30_000) return // one XP gain per 30s per user
     lastGain.set(ctx.sender, now)
+    if (lastGain.size > 1000) lastGain.delete(lastGain.keys().next().value)
     const u = ctx.user(), before = levelOf(u.xp)
     u.xp += 5 + Math.floor(Math.random() * 11)
     ctx.app.db.save()
