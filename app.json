@@ -1,0 +1,6 @@
+{
+  "name": "Fang",
+  "description": "An automated WhatsApp chatbot built on Node.js with plugins, many functions and customizations.",
+  "repository": "https://github.com/ashessalty/Fang",
+  "logo": "https://raw.githubusercontent.com/ashessalty/Fang/master/assets/fanglogo.jpg"
+}

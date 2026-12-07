@@ -6,9 +6,9 @@ import {createRequire} from 'module';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const require = createRequire(__dirname);
-// Se revisan la raíz y las carpetas de package.json.directories de forma
-// RECURSIVA. Antes solo se leía el primer nivel de cada carpeta y
-// src/libraries/ (y cualquier subcarpeta de plugins/) quedaba fuera.
+// The root and the package.json.directories folders are scanned
+// RECURSIVELY. Before, only the first level of each folder was read and
+// src/libraries/ (and any plugins/ subfolder) was left out.
 const folders = ['.', ...Object.keys(require(path.join(__dirname, '../package.json')).directories ?? {})];
 const files = new Set();
 function collect(folder) {

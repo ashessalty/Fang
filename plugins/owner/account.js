@@ -1,13 +1,13 @@
 import { jidNormalizedUser } from 'baileys'
 
 export default {
-  name: 'account', commands: ['setname', 'setbio', 'setpp', 'delpp'], category: 'owner', ownerOnly: true,
-  description: "Edit the bot account's profile: setname <text>, setbio <text>, setpp (reply to / send an image), delpp",
+  name: 'account', commands: ['setbotname', 'setbio', 'setpp', 'delpp'], category: 'owner', ownerOnly: true,
+  description: "Edit the bot account's profile: setbotname <text>, setbio <text>, setpp (reply to / send an image), delpp",
   async run(ctx) {
     const { sock } = ctx
     const me = jidNormalizedUser(sock.user.id)
     switch (ctx.command) {
-      case 'setname': if (!ctx.query) return ctx.reply('Give me a name.'); await sock.updateProfileName(ctx.query); break
+      case 'setbotname': if (!ctx.query) return ctx.reply('Give me a name.'); await sock.updateProfileName(ctx.query); break
       case 'setbio': await sock.updateProfileStatus(ctx.query); break
       case 'delpp': await sock.removeProfilePicture(me); break
       case 'setpp': {

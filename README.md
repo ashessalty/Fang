@@ -1,6 +1,41 @@
-# FANG
+<p align="center">
+ <img width="180px" src="assets/fanglogo.jpg" align="center"/>
+ <h2 align="center">Fang</h2>
+ <p align="center">v2.0 · Baileys 7.1 · Node 26</p>
+ <p align="center">An automated WhatsApp chatbot built on Node.js with plugins, many functions and customizations.</p>
+</p>
 
-A plugin-based WhatsApp bot on Baileys 7.1 (`@whiskeysockets/baileys`), Node 26.
+<p align="center">
+  <a href="https://github.com/ashessalty/Fang/graphs/contributors">
+    <img alt="GitHub Contributors" src="https://img.shields.io/github/contributors/ashessalty/Fang?style=for-the-badge" />
+  </a>
+  <a href="https://github.com/ashessalty/Fang/issues">
+    <img alt="GitHub Issues" src="https://img.shields.io/github/issues/ashessalty/Fang?style=for-the-badge" />
+  </a>
+  <a href="https://github.com/ashessalty/Fang/pulls">
+    <img alt="GitHub Pull Requests" src="https://img.shields.io/github/issues-pr/ashessalty/Fang?style=for-the-badge" />
+  </a>
+  <a href="https://github.com/ashessalty/Fang/commits">
+    <img alt="GitHub Commits" src="https://img.shields.io/github/commit-activity/m/ashessalty/Fang?style=for-the-badge" />
+  </a>
+  <a href="https://github.com/ashessalty/Fang">
+    <img alt="GitHub Stars" src="https://img.shields.io/github/stars/ashessalty/Fang?style=for-the-badge" />
+  </a>
+  <a href="https://github.com/ashessalty/Fang/fork">
+    <img alt="GitHub Forks" src="https://img.shields.io/github/forks/ashessalty/Fang?style=for-the-badge" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ashessalty/Fang/issues/new?assignees=&labels=Bug">Report a bug</a>
+  ·
+  <a href="https://github.com/ashessalty/Fang/issues/new?assignees=&labels=Enhancement">Request a feature</a>
+</p>
+
+> [!IMPORTANT]
+> Fang is **not affiliated with, endorsed by or associated with WhatsApp** in any way. WhatsApp is a registered subsidiary of Meta Platforms Inc. This bot is an independent development with no official relationship with the company.
+
+## Install and run
 
     npm install
     # edit config.js (owners), then:
@@ -9,7 +44,7 @@ A plugin-based WhatsApp bot on Baileys 7.1 (`@whiskeysockets/baileys`), Node 26.
 
 `index.js` is a launcher that restarts `main.js` if it crashes. `lib/bot.js` owns each WhatsApp connection (the main bot and any sub-bots) and routes every Baileys event to the plugins.
 
-## Optional tools
+### Optional tools
 
 | Feature | Needs |
 |---|---|
@@ -50,6 +85,23 @@ Drop a `.js` file anywhere under `plugins/`. It hot-reloads on save.
 `ctx`: `sock, m, jid, isGroup, sender, senderJid, senderIds, text, command, args, query, type, body, quoted, mentioned, isOwner, botId, app`
 and helpers `reply, send, react, download, target(), user(), group(), isAdmin(), isBotAdmin()`.
 `ctx.app` holds `db` (chat/global/user data), `store` (message cache), `groupCache`, `bots`, `getGroup()`.
+
+## Deploy
+
+[![Deploy to Render](https://binbashbanana.github.io/deploy-buttons/buttons/remade/render.svg)](https://dashboard.render.com/blueprint/new?repo=https://github.com/ashessalty/Fang)
+[![Run on Repl.it](https://binbashbanana.github.io/deploy-buttons/buttons/remade/replit.svg)](https://repl.it/github/ashessalty/Fang)
+[![Deploy to Koyeb](https://binbashbanana.github.io/deploy-buttons/buttons/remade/koyeb.svg)](https://app.koyeb.com/deploy?type=git&name=fang&repository=https://github.com/ashessalty/Fang)
+[![Deploy to Glitch](https://binbashbanana.github.io/deploy-buttons/buttons/remade/glitch.svg)](https://glitch.com/edit/#!/import/github/ashessalty/Fang)
+
+## Support
+
+If Fang is useful to you, you can buy me a coffee:
+
+<p align="center">
+  <a href="https://www.buymeacoffee.com/midknightmantra">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-midknightmantra-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+</p>
 
 ## Notes
 

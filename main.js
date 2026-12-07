@@ -31,8 +31,21 @@ app.getGroup = async (sock, jid) => {
 app.plugins = new PluginManager(config.pluginDir, app) // loaded once, survives reconnects
 await app.plugins.loadAll()
 
+// `node . --server` (see Procfile) also starts the web panel: status + QR /
+// pairing code, so a headless deploy can be linked from the browser.
+if (process.argv.includes('--server')) {
+  const { startPanel } = await import('./lib/panel.js')
+  startPanel(app)
+}
+
 startBot(app, {
   id: 'main', sessionDir: config.sessionDir, pairingNumber: config.pairingNumber,
+  onQR: (qr) => { if (app.panel) app.panel.qr = qr },
+  onOpen: () => { if (app.panel) app.panel.qr = null },
+  onPairingCode: (code) => {
+    console.log(`[main] pairing code: ${code}`)
+    if (app.panel) app.panel.pairing = code
+  },
   onFatal: () => process.exit(2), // launcher will not restart
 })
 
