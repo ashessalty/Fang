@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest something Fang should do
+labels: [Enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do?
+      description: The command or behavior you have in mind, and why it is useful.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command name (if you have one in mind)
+      placeholder: ".example"
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: How do you do it today, or what have you tried?

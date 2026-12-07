@@ -1,0 +1,27 @@
+name: Bug report
+description: Something is not working
+labels: [Bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command involved (if any)
+      placeholder: ".play https://..."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Console output or error message. Remove phone numbers, keys and session data.
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "Node 26 · Ubuntu 24.04 · Baileys 7.1"
