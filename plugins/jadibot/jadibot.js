@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { DisconnectReason } from 'baileys'
 import { startBot } from '../../lib/bot.js'
 
 export default {
@@ -34,9 +35,14 @@ export default {
     startBot(app, {
       id, sessionDir: dir, pairingNumber: number,
       onPairingCode: (code) => ctx.send(`Your pairing code: *${code}*`),
-      onFatal: () => {
-        fs.rmSync(dir, { recursive: true, force: true })
-        ctx.send('Your sub-bot session ended. Send .jadibot to link again.').catch(() => {})
+      onFatal: (code) => {
+        // A replaced connection means the same session was opened somewhere
+        // else (a second instance), not that the link is gone: keep the files.
+        if (code === DisconnectReason.loggedOut) fs.rmSync(dir, { recursive: true, force: true })
+        const text = code === DisconnectReason.connectionReplaced
+          ? 'Another instance connected with your sub-bot session. Send .stopbot to remove it, or .jadibot to start it again.'
+          : 'Your sub-bot session ended. Send .jadibot to link again.'
+        ctx.send(text).catch(() => {})
       },
     })
   },

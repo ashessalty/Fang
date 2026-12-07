@@ -33,8 +33,9 @@ async function resolve(room) {
   const loser = winner ? (sameUser(winner, room.p) ? room.p2 : room.p) : null
 
   if (winner) {
-    app.db.user(num(winner)).exp += POINTS_WIN
-    app.db.user(num(loser)).exp += POINTS_LOSE
+    const w = app.db.user(num(winner)), l = app.db.user(num(loser))
+    w.exp = (w.exp ?? 0) + POINTS_WIN
+    l.exp = Math.max(0, (l.exp ?? 0) + POINTS_LOSE) // never below zero
     app.db.save()
   }
   close(room)
