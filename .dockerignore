@@ -1,0 +1,12 @@
+# Build context: keep secrets, runtime data and local installs out of the image.
+.git
+.github
+node_modules
+session
+sessions
+FangSession
+data
+src/tmp
+*.log
+.env
+.env.*

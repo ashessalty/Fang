@@ -1,4 +1,4 @@
-FROM node:22-bookworm
+FROM node:26-bookworm
 
 RUN apt-get update && \
   apt-get install -y \
@@ -11,10 +11,11 @@ RUN apt-get update && \
 COPY package.json .
 
 # qrcode-terminal ya está en package.json: basta un solo npm install.
-RUN npm install
+# --omit=dev: the image only needs runtime dependencies (tests and lint run in CI).
+RUN npm install --omit=dev
 
 COPY . .
 
-EXPOSE 5000
+EXPOSE 3000
 
 CMD ["node", "index.js", "--server"]
