@@ -83,6 +83,15 @@ test('sessionMessage carries the ID and the right import instructions', () => {
   assert.ok(!plain.includes('FANG_SESSION_KEY'))
 })
 
+test('real-world auth file names with @ + = are accepted', () => {
+  const files = {
+    'creds.json': '{}',
+    'sender-key-120363404452185732@g.us--115994886406232_1--0.json': '{}',
+    'app-state-sync-key-Ab+c=d.json': '{}',
+  }
+  assert.deepEqual(decodeSessionBundle(encodeSessionBundle(files)), files)
+})
+
 test('validateNumber normalises and bounds phone numbers', () => {
   assert.equal(validateNumber('254732647560'), '254732647560')
   assert.equal(validateNumber('+254 732-647 560'), '254732647560')
