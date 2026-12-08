@@ -55,7 +55,7 @@ export default {
   title: 'Fang',
   channel: 'https://whatsapp.com/channel/0029Vb8uiZtGehERQYCwiM2H',
   supportGroup: 'https://chat.whatsapp.com/CTbE3DfOmtuKxLA1ujEbaj',
-  telegram: 'https://t.me/whotfisfang',
+  telegram: 'https://t.me/ashessaltyy',
   repo: 'https://github.com/ashessalty/Fang',
   waitMessage: '*_[ ⏳ ] Loading..._*',
   buttons: process.env.USE_BUTTONS !== 'false',
