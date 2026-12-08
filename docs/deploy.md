@@ -9,7 +9,7 @@ Two directories are worth keeping across restarts:
 | `session/` | the WhatsApp session (credentials, Signal keys) |
 | `data/db.json` | chat settings, users, warnings, reminders... |
 
-If the platform has no persistent disk, both are lost on every deploy/restart and you have to re-link the device from the panel.
+If the platform has no persistent disk, both are lost on every deploy/restart and you have to re-link the device from the panel. The escape hatch is `FANG_SESSION_ID`: put a session ID (the pair site messages it to the linked number) in the platform's secrets and a fresh install connects with it on boot — no QR scan, no panel visit.
 
 ## Environment variables
 
@@ -23,6 +23,10 @@ If the platform has no persistent disk, both are lost on every deploy/restart an
 | `SUBBOTS_DIR` | sub-bot sessions (e.g. `/data/sessions`) |
 | `AI_API_KEY` | for `ai` / `autoai` |
 | `PROXY_URL` | proxy for the WhatsApp connection and every request |
+| `FANG_SESSION_ID` | session ID imported on first boot when no session exists yet (pair site, or the WhatsApp message it sends you) |
+| `FANG_SESSION_KEY` | decryption key for encrypted (`FANG1E.`) session IDs — the site's `SITE_KEY` |
+| `SITE_PORT` | serves the pair site on this port (same as the `--site` flag) |
+| `SITE_KEY` | encrypts every session ID the pair site issues |
 
 Most platforms run the Docker image, which already includes `ffmpeg` and `imagemagick`. Add `yt-dlp` yourself if you want `dl` / `mp3` / `play`.
 

@@ -8,6 +8,7 @@ import {
   encodeSessionBundle, decodeSessionBundle, readSessionFiles,
   writeSessionFiles, importSessionBundle, validateNumber,
 } from '../lib/session-bundle.js'
+import { sessionMessage } from '../lib/pair-site.js'
 
 const sampleFiles = () => ({
   'creds.json': JSON.stringify({ noiseKey: 'x', registered: true }),
@@ -70,6 +71,16 @@ test('importSessionBundle writes files and demands creds.json', (t) => {
     () => importSessionBundle(encodeSessionBundle({ 'x.json': '{}' }), dir),
     /creds\.json/,
   )
+})
+
+test('sessionMessage carries the ID and the right import instructions', () => {
+  const encrypted = sessionMessage('254732647560', 'FANG1E.abc', true)
+  assert.ok(encrypted.includes('FANG1E.abc'))
+  assert.ok(encrypted.includes('254732647560'))
+  assert.ok(encrypted.includes('FANG_SESSION_KEY'))
+  const plain = sessionMessage('254732647560', 'FANG1P.abc', false)
+  assert.ok(plain.includes('FANG1P.abc'))
+  assert.ok(!plain.includes('FANG_SESSION_KEY'))
 })
 
 test('validateNumber normalises and bounds phone numbers', () => {
