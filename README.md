@@ -61,6 +61,20 @@ Platform guides: [Linux](docs/linux.md) · [macOS](docs/macos.md) · [Windows](d
 
 A small dependency-free dashboard shows the connection status and the QR / pairing code, so a headless deploy can be linked from the browser. The password comes from `WEB_PASSWORD`, or is generated once and saved in `data/panel-password.txt`. The Docker image and the Procfile already start with `--server`.
 
+## Pair site (session IDs)
+
+    node . --site                  # pair site on http://localhost:3001
+    SITE_PORT=8081 node .          # or another port (with or without --server)
+
+A public page where anyone can link a WhatsApp number: type the number → the site connects and shows a **pairing code** (QR as a fallback) → once the device is linked, the site hands out a **session ID**: one string containing the whole session (credentials + signal keys). Import it into any Fang install:
+
+    FANG_SESSION_ID=FANG1... npm start    # fresh install with no session yet
+    # or live, from WhatsApp as the owner:  .sessionid FANG1...
+
+`.sessionid` replaces the current session (the old one is kept in `session.bak`) and restarts the bot.
+
+Set `SITE_KEY` to encrypt every issued ID (AES-256-GCM): a leaked ID is then useless without the key, and the importing instance needs it as `FANG_SESSION_KEY`. Without `SITE_KEY` the ID is plain — treat it like a password. The site rate-limits per IP, caps concurrent connections (`SITE_MAX_CONNS`, default 8) and deletes unlinked session folders after `SITE_TTL_MS` (default 10 min). Issued folders are deleted immediately, so a session ID never conflicts with the site.
+
 ## Network and proxies
 
 Everything (the WhatsApp websocket, media transfers, downloads, AI and API calls) goes through one proxy layer.

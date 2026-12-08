@@ -152,5 +152,6 @@ src/libraries/ytcook.txt
 
 # FANG 2.0 runtime (current layout)
 session/
+session.bak/
 sessions/
 data/
