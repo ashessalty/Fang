@@ -23,7 +23,7 @@
     "https-proxy-agent": "^7.0.6",
     "node-shazam": "^1.2.7",
     "node-webpmux": "^3.2.1",
-    "pino": "^9.0.0",
+    "pino": "^10.4.0",
     "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
     "socks-proxy-agent": "^8.0.5",
