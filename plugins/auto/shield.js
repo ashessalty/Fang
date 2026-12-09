@@ -55,27 +55,32 @@ export default {
 
   async run(ctx) {
     const { db } = ctx.app
+    // Moderation settings must survive even a forced kill (Stop-Process,
+    // OOM, power loss): write them through instead of waiting for the
+    // 500ms debounce. These are rare, human-speed commands, so a
+    // synchronous write costs nothing.
+    const set = (key, val) => { db.set(ctx.jid, key, val); db.flush() }
     const [a, ...rest] = ctx.args
     switch (ctx.command) {
       case 'antitoxic': case 'antispam': {
         const v = parseOnOff(a)
         if (v === null) return ctx.reply(`Usage: ${ctx.config.prefix}${ctx.command} on|off`)
-        db.set(ctx.jid, ctx.command, v)
+        set(ctx.command, v)
         return ctx.reply(`${ctx.command} is now ${v ? 'on' : 'off'}.`)
       }
       case 'badword': {
         const words = db.get(ctx.jid, 'badwords', [])
         const w = rest.join(' ').toLowerCase()
-        if (a === 'add' && w) db.set(ctx.jid, 'badwords', [...new Set([...words, w])])
-        else if (a === 'del' && w) db.set(ctx.jid, 'badwords', words.filter((x) => x !== w))
+        if (a === 'add' && w) set('badwords', [...new Set([...words, w])])
+        else if (a === 'del' && w) set('badwords', words.filter((x) => x !== w))
         else if (a !== 'list') return ctx.reply('Usage: badword add|del <word> | badword list')
         return ctx.reply(`Bad words: ${db.get(ctx.jid, 'badwords', []).join(', ') || '(none)'}`)
       }
       case 'antifake': {
-        if (a === 'off') { db.set(ctx.jid, 'antifake', []); return ctx.reply('antifake is off.') }
+        if (a === 'off') { set('antifake', []); return ctx.reply('antifake is off.') }
         const p = ctx.args.map((x) => x.replace(/\D/g, '')).filter(Boolean)
         if (!p.length) return ctx.reply(`antifake: ${db.get(ctx.jid, 'antifake', []).join(', ') || 'off'}\nUsage: antifake 212 91 (country prefixes to block) | off`)
-        db.set(ctx.jid, 'antifake', p)
+        set('antifake', p)
         return ctx.reply(`New members whose number starts with ${p.join(', ')} will be removed (I must be admin).`)
       }
     }
